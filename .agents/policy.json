@@ -1,0 +1,11 @@
+{
+  "protected_branches": ["main", "develop"],
+  "secret_paths": [".env", ".env.*", "*.pem", "*.key"],
+  "secret_exceptions": [".env.example"],
+  "human_owned_paths": [".agents/policy.json", ".agents/hooks/*", ".agents/checks/*"],
+  "ask_commands": [["git", "push"], ["gh", "pr", "create"]],
+  "pull_request": {
+    "max_changed_lines": 400,
+    "exempt_authors": ["dependabot[bot]"]
+  }
+}

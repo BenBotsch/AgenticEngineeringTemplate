@@ -1,0 +1,30 @@
+# Automation
+
+Automate a task only if its result can be checked and a wrong result does little harm. Let the agent
+propose and let deterministic code or a person decide.
+
+| Workflow | Trigger | Agent | Default |
+|---|---|---|---|
+| `ci.yml` | Push, pull request | No | On |
+| `pr-evidence.yml` | Pull request | No | On |
+| `landscape.yml` | Weekly | No | On |
+| `agent-review.yml` | Pull request opened or ready | Claude Code or Codex | Off |
+
+`ci.yml` and `landscape.yml` belong to this repository and are not part of a module.
+
+## Turn on the agent review
+
+1. Add the repository secret `ANTHROPIC_API_KEY` or `OPENAI_API_KEY`.
+2. For Claude Code, install the Claude GitHub App in the repository.
+3. Set the repository variable `AGENT_REVIEW` to `claude` or `codex`.
+
+Each review costs API usage. It runs once when a pull request is opened or marked ready, and skips
+drafts and forks. It has no write access to the code. With Codex, a separate job without an agent
+posts the comment.
+
+## Add your own
+
+Good candidates are triage of new issues, a summary of failed CI runs and a report on outdated
+documentation. [GitHub Agentic Workflows](https://github.com/github/gh-aw) describes such jobs in
+Markdown and separates the read-only agent from the job that writes. Every automation needs an
+owner, a time limit, a cost limit and a way to turn it off.

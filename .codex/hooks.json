@@ -1,0 +1,16 @@
+{
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "Bash|apply_patch",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "git -c \"alias.agent-guard=!uv run --no-project python .agents/hooks/guard.py\" agent-guard",
+            "timeout": 30
+          }
+        ]
+      }
+    ]
+  }
+}

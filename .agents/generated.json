@@ -1,0 +1,18 @@
+[
+  ".claude/agents/implementer.md",
+  ".claude/agents/reviewer.md",
+  ".claude/agents/scout.md",
+  ".claude/settings.json",
+  ".claude/skills/handoff/SKILL.md",
+  ".claude/skills/plan-change/SKILL.md",
+  ".claude/skills/review-change/SKILL.md",
+  ".claude/skills/verify-change/SKILL.md",
+  ".codex/agents/implementer.toml",
+  ".codex/agents/reviewer.toml",
+  ".codex/agents/scout.toml",
+  ".codex/config.toml",
+  ".codex/hooks.json",
+  ".codex/rules/default.rules",
+  ".gemini/settings.json",
+  "docs/tool-comparison.md"
+]

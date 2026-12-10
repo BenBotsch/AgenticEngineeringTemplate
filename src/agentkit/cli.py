@@ -1,0 +1,61 @@
+"""Command line interface."""
+
+from __future__ import annotations
+
+import argparse
+import sys
+import tempfile
+from datetime import date
+from pathlib import Path
+
+from agentkit.adapters import ConflictError, drift, sync
+from agentkit.install import install, modules
+from agentkit.landscape import stale
+from agentkit.lint import lint
+
+
+def _check(root: Path, max_age_days: int | None) -> int:
+    problems = lint(root)
+    if not problems:  # Rendering needs valid sources.
+        problems = [f"{name}: out of date, run 'agentkit sync'" for name in drift(root)]
+    tools = root / "data/tools.toml"
+    if max_age_days is not None and tools.exists():
+        problems += stale(tools, max_age_days, date.today())
+    print("\n".join(problems) or "All checks passed.")
+    return 1 if problems else 0
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(prog="agentkit", description=__doc__)
+    parser.add_argument("--root", type=Path, default=Path.cwd(), help="project directory")
+    commands = parser.add_subparsers(dest="command", required=True)
+    commands.add_parser("sync", help="write the generated files")
+    check = commands.add_parser("check", help="check sources and generated files")
+    check.add_argument("--max-age-days", type=int, help="also fail on older tool entries")
+    commands.add_parser("modules", help="list the modules")
+    add = commands.add_parser("install", help="copy modules into another project")
+    add.add_argument("target", type=Path)
+    add.add_argument("--modules", required=True, help="comma-separated module names")
+    args = parser.parse_args(argv)
+    root: Path = args.root.resolve()
+    try:
+        if args.command == "check":
+            return _check(root, args.max_age_days)
+        if args.command == "sync":
+            print("\n".join(sync(root)) or "Nothing to do.")
+        elif args.command == "modules":
+            for name, module in modules(root).items():
+                print(f"{name:13} {module['description']}")
+        else:
+            with tempfile.TemporaryDirectory() as staging:
+                selected = args.modules.split(",")
+                print("\n".join(install(root, args.target.resolve(), selected, Path(staging))))
+    except ConflictError as error:
+        print(
+            f"Nothing was written. These files exist with other content:\n{error}", file=sys.stderr
+        )
+        return 1
+    except (OSError, ValueError) as error:
+        print(f"error: {error}", file=sys.stderr)
+        return 1
+    return 0

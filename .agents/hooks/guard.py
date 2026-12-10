@@ -1,0 +1,180 @@
+"""PreToolUse hook shared by Claude Code and Codex.
+
+Reads the hook event from stdin and denies tool calls that break `.agents/policy.json`. It catches
+mistakes and is no security boundary: a script can do what this hook would deny as a command.
+Sandboxing and server-side branch rules have to cover that.
+"""
+
+from __future__ import annotations
+
+import fnmatch
+import json
+import re
+import shlex
+import sys
+from pathlib import Path, PurePosixPath
+from typing import Any
+
+ROOT = Path(__file__).resolve().parents[2]
+SHELLS = {"bash", "sh", "zsh", "dash", "powershell", "pwsh"}
+WRAPPERS = {"sudo", "env", "command", "nohup", "time", "exec"}
+GIT_OPTIONS_WITH_VALUE = {"-C", "-c", "--git-dir", "--work-tree", "--namespace"}
+PUSH_OPTIONS_WITH_VALUE = {"-o", "--push-option", "--repo", "--receive-pack", "--exec"}
+NO_VERIFY = re.compile(r"-[aepqsvz]*n")  # Also in a group such as -anm.
+PATCH_PATH = re.compile(r"^\*\*\* (?:(?:Add|Update|Delete) File|Move to): (.+)$", re.MULTILINE)
+
+
+def program(word: str) -> str:
+    """Return the lower-case program name without directory and `.exe`."""
+    return re.split(r"[\\/]", word)[-1].lower().removesuffix(".exe")
+
+
+def split_commands(text: str) -> list[list[str]]:
+    """Split a shell line into simple commands at `;`, `&`, `|`, parentheses and line breaks."""
+    text = re.sub(r"\\\r?\n", " ", text)
+    lexer = shlex.shlex(re.sub(r"\r?\n", " ; ", text), posix=True, punctuation_chars=";&|()")
+    lexer.whitespace_split = True
+    lexer.commenters = ""
+    try:
+        words = list(lexer)
+    except ValueError:  # Unbalanced quotes, for example in a heredoc.
+        return [part.split() for part in re.split(r"[;&|()\n]+", text) if part.strip()]
+    commands: list[list[str]] = [[]]
+    for word in words:
+        if word and set(word) <= set(";&|()"):
+            commands.append([])
+        else:
+            commands[-1].append(word)
+    return [command for command in commands if command]
+
+
+def short_flag(args: list[str], letter: str) -> bool:
+    return any(re.fullmatch(r"-[A-Za-z]+", arg) and letter in arg for arg in args)
+
+
+def check_push(args: list[str], protected: list[str]) -> str | None:
+    if short_flag(args, "f") or any(arg.startswith(("--force", "--mirror")) for arg in args):
+        return "Force pushes rewrite shared history. Push a new commit instead."
+    if {"--all", "--branches"} & set(args):
+        return "This pushes protected branches as well. Name the work branch."
+    positional: list[str] = []
+    skip = False
+    for arg in args:
+        if skip:
+            skip = False
+        elif arg in PUSH_OPTIONS_WITH_VALUE:
+            skip = True
+        elif not arg.startswith("-"):
+            positional.append(arg)
+    for refspec in positional[1:]:
+        if refspec.startswith("+"):
+            return "A refspec with + is a force push. Push a new commit instead."
+        target = refspec.split(":")[-1].removeprefix("refs/heads/")
+        if target in protected:
+            return f"'{target}' is protected. Push a work branch and open a pull request."
+    return None
+
+
+def check_git(args: list[str], protected: list[str]) -> str | None:
+    while args and args[0].startswith("-"):
+        if args[0] == "-c" and len(args) > 1 and args[1].lower().startswith("core.hookspath"):
+            return "Changing core.hooksPath bypasses the git hooks."
+        args = args[2 if args[0] in GIT_OPTIONS_WITH_VALUE else 1 :]
+    if not args:
+        return None
+    command, rest = args[0], args[1:]
+    if "--" in rest:
+        rest = rest[: rest.index("--")]
+    if "--no-verify" in rest or (command == "commit" and any(map(NO_VERIFY.match, rest))):
+        return "Do not skip git hooks. Fix what the hook reports."
+    if "--no-gpg-sign" in rest:
+        return "Do not skip commit signing."
+    if command == "push":
+        return check_push(rest, protected)
+    if command == "reset" and "--hard" in rest:
+        return "git reset --hard discards work. Use git stash or ask a human."
+    if command == "clean" and (short_flag(rest, "f") or "--force" in rest):
+        return "git clean -f deletes untracked files. Use git clean -n and ask a human."
+    if command == "branch" and (short_flag(rest, "D") or {"--delete", "--force"} <= set(rest)):
+        return "git branch -D can delete unmerged work. Use git branch -d."
+    return None
+
+
+def check_command(text: str, policy: dict[str, Any], depth: int = 0) -> str | None:
+    """Return the reason to deny a shell command, or None."""
+    for words in split_commands(text):
+        while words and (program(words[0]) in WRAPPERS or re.match(r"^\w+=", words[0])):
+            words = words[1:]
+        if not words:
+            continue
+        name, args = program(words[0]), words[1:]
+        reason = None
+        if name == "git":
+            reason = check_git(args, policy["protected_branches"])
+        elif name == "gh" and args[:2] == ["pr", "merge"]:
+            reason = "A human merges pull requests."
+        elif name in SHELLS and depth < 3:
+            for index, arg in enumerate(args[:-1]):
+                if re.fullmatch(r"-[a-z]*c|-command", arg.lower()):
+                    reason = check_command(" ".join(args[index + 1 :]), policy, depth + 1)
+                    break
+        if reason:
+            return reason
+    return None
+
+
+def check_path(raw: str, policy: dict[str, Any], generated: list[str], cwd: Path) -> str | None:
+    """Return the reason to deny an edit of a file, or None."""
+    path = (cwd / raw).resolve()
+    name = path.name.lower()
+
+    def matches(value: str, patterns: list[str]) -> bool:
+        return any(fnmatch.fnmatchcase(value, pattern.lower()) for pattern in patterns)
+
+    if matches(name, policy["secret_paths"]) and not matches(name, policy["secret_exceptions"]):
+        return f"{path.name} may hold secrets. A human edits it."
+    if not path.is_relative_to(ROOT):
+        return None
+    relative = str(PurePosixPath(path.relative_to(ROOT))).lower()
+    if matches(relative, policy["human_owned_paths"]):
+        return f"{relative} controls the agents. Propose the change to a human."
+    if relative in {item.lower() for item in generated}:
+        return f"{relative} is generated. Edit its source and run 'agentkit sync'."
+    return None
+
+
+def evaluate(event: dict[str, Any]) -> str | None:
+    """Return the reason to deny the tool call described by a hook event, or None."""
+    policy = json.loads((ROOT / ".agents/policy.json").read_text(encoding="utf-8"))
+    lock = ROOT / ".agents/generated.json"
+    generated = json.loads(lock.read_text(encoding="utf-8")) if lock.exists() else []
+    tool, data = event["tool_name"], event["tool_input"]
+    if tool in {"Bash", "PowerShell"}:
+        return check_command(data["command"], policy)
+    if tool == "apply_patch":
+        paths = [match.strip() for match in PATCH_PATH.findall(data["command"])]
+    else:
+        paths = [data[key] for key in ("file_path", "notebook_path") if key in data]
+    cwd = Path(event.get("cwd") or ROOT)
+    return next((r for p in paths if (r := check_path(p, policy, generated, cwd))), None)
+
+
+def main() -> int:
+    try:
+        # PowerShell may put a byte order mark in front of piped text.
+        reason = evaluate(json.loads(sys.stdin.buffer.read().decode("utf-8-sig")))
+    except Exception as error:  # A broken guard must block, and only exit code 2 does.
+        print(f"guard.py failed: {type(error).__name__}: {error}", file=sys.stderr)
+        return 2
+    if reason:
+        output = {
+            "hookEventName": "PreToolUse",
+            "permissionDecision": "deny",
+            "permissionDecisionReason": reason,
+        }
+        print(json.dumps({"hookSpecificOutput": output}))
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

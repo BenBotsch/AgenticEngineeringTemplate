@@ -1,0 +1,55 @@
+# Agentic Engineering Template
+
+A modular template for teams that write software together with coding agents. Rules, workflows and
+roles are written once under `AGENTS.md` and `.agents/`. A small command line tool generates the
+files that Claude Code, Codex and Gemini CLI expect, and CI fails when they drift apart.
+
+## Modules
+
+| Module | What you get |
+|---|---|
+| `core` | `AGENTS.md` as the single source, with adapters for Claude Code and Gemini CLI |
+| `review` | `REVIEW.md`, the review rules for humans and agents |
+| `skills` | Workflows for planning, verifying, reviewing and handing off |
+| `roles` | Subagents for searching, implementing and reviewing |
+| `guard` | A hook that denies destructive git commands and edits of protected files |
+| `evidence` | A pull request template and a check for intent, evidence and accountability |
+| `agent-review` | An optional review by Claude Code or Codex in GitHub Actions |
+
+A module brings the modules it needs. Start with `core` and add others when you miss them.
+
+## Use it in a project
+
+You need git and [uv](https://docs.astral.sh/uv/). Run this in a clone of the template:
+
+```sh
+uv sync
+uv run agentkit install ../my-project --modules core,skills,guard
+```
+
+An existing `AGENTS.md`, `CLAUDE.md`, `REVIEW.md` or `.agents/policy.json` is kept. For any other file
+with different content, the command stops without writing anything. Afterwards:
+
+1. Replace every `TODO` in `AGENTS.md`.
+2. Set your protected branches in `.agents/policy.json`.
+3. Run `uv run agentkit --root ../my-project sync`, then the same with `check`.
+4. With `guard`, start Codex once and trust the hook with `/hooks`. Codex skips it until then.
+
+To start a new project from the whole repository, also replace the owner in `.github/CODEOWNERS`.
+
+## Documentation
+
+- [Tool comparison](docs/tool-comparison.md) shows how Claude Code, Codex and others differ.
+- [Workflows](docs/workflows.md) covers working alone, in parallel and with an orchestrator.
+- [Team playbook](docs/team-playbook.md) covers ownership, reviews and handoffs with colleagues.
+- [Automation](docs/automation.md) covers CI, agent reviews and scheduled jobs.
+- [Security](docs/security.md) states what the guard does and does not protect.
+- [ADR-001](docs/adr/ADR-001-one-source.md) explains why adapters are generated.
+
+## Develop
+
+`AGENTS.md` lists the commands. Contributions follow the same rules for humans and agents.
+
+## License
+
+[MIT](LICENSE)

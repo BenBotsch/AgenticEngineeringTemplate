@@ -1,0 +1,45 @@
+# Modules that `agentkit install` copies into another project.
+# `files` maps the target path to its source. A source directory is copied as a whole.
+# `project_owned` files are starting points. An existing one is kept as it is.
+
+project_owned = ["AGENTS.md", "CLAUDE.md", "REVIEW.md", ".agents/policy.json"]
+
+[modules.core]
+description = "AGENTS.md as the single source, with adapters for Claude Code and Gemini CLI"
+requires = []
+files = { "AGENTS.md" = "templates/AGENTS.md", "CLAUDE.md" = "templates/CLAUDE.md" }
+
+[modules.review]
+description = "Review rules shared by humans and agents"
+requires = ["core"]
+files = { "REVIEW.md" = "REVIEW.md" }
+
+[modules.skills]
+description = "Workflows for planning, verifying, reviewing and handing off"
+requires = ["core", "review"]
+files = { ".agents/skills" = ".agents/skills" }
+
+[modules.roles]
+description = "Subagents for searching, implementing and reviewing"
+requires = ["skills"]
+files = { ".agents/roles" = ".agents/roles" }
+
+[modules.guard]
+description = "Hook that denies destructive commands and edits of protected files"
+requires = ["core"]
+files = { ".agents/hooks" = ".agents/hooks", ".agents/policy.json" = ".agents/policy.json" }
+
+[modules.evidence]
+description = "Pull request template and check for intent, evidence and accountability"
+requires = ["core"]
+
+[modules.evidence.files]
+".agents/checks" = ".agents/checks"
+".agents/policy.json" = ".agents/policy.json"
+".github/pull_request_template.md" = ".github/pull_request_template.md"
+".github/workflows/pr-evidence.yml" = ".github/workflows/pr-evidence.yml"
+
+[modules.agent-review]
+description = "Optional review by Claude Code or Codex in GitHub Actions"
+requires = ["review"]
+files = { ".github/workflows/agent-review.yml" = ".github/workflows/agent-review.yml" }

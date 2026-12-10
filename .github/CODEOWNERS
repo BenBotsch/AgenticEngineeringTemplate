@@ -1,0 +1,8 @@
+# Files that control the agents need a review by their owner.
+/.agents/ @BenBotsch
+/.claude/ @BenBotsch
+/.codex/ @BenBotsch
+/.github/ @BenBotsch
+/AGENTS.md @BenBotsch
+/CLAUDE.md @BenBotsch
+/REVIEW.md @BenBotsch
