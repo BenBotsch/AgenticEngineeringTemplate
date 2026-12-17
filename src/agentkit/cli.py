@@ -58,4 +58,7 @@ def main(argv: list[str] | None = None) -> int:
     except (OSError, ValueError) as error:
         print(f"error: {error}", file=sys.stderr)
         return 1
+    except KeyError as error:
+        print(f"error: missing key {error} in a source file", file=sys.stderr)
+        return 1
     return 0
