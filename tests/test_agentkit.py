@@ -202,3 +202,23 @@ def test_modules_and_sync_commands(tmp_path: Path, capsys: pytest.CaptureFixture
     run_install(tmp_path, "skills")
     assert main(["--root", str(tmp_path), "sync"]) == 0
     assert "Nothing to do." in capsys.readouterr().out.splitlines()[-1]
+
+
+def test_lint_reports_each_remaining_problem(tmp_path: Path) -> None:
+    (tmp_path / "AGENTS.md").write_text("# Rules\nTODO\n", encoding="utf-8")
+    broken = tmp_path / ".agents/skills/broken/SKILL.md"
+    broken.parent.mkdir(parents=True)
+    broken.write_text("no frontmatter", encoding="utf-8")
+    long = tmp_path / ".agents/skills/long/SKILL.md"
+    long.parent.mkdir(parents=True)
+    long.write_text("---\nname: long\ndescription: \n---\n" + "x\n" * 200, encoding="utf-8")
+    role = tmp_path / ".agents/roles/odd.md"
+    role.parent.mkdir(parents=True)
+    role.write_text("---\nname: odd\ndescription: Use it\naccess: root\n---\n", encoding="utf-8")
+    problems = "\n".join(lint(tmp_path))
+    assert "replace the TODO entries" in problems
+    assert "frontmatter is missing" in problems
+    assert "description must have 1 to 1024 characters" in problems
+    assert "more than 200 lines" in problems
+    assert "access must be 'read-only' or 'write'" in problems
+    assert "AGENTS.md: file is missing" in "\n".join(lint(tmp_path / "empty"))
