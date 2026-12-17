@@ -174,3 +174,31 @@ def test_write_replaces_a_file_without_leftovers(tmp_path: Path) -> None:
     write(target, "two\n")
     assert target.read_text(encoding="utf-8") == "two\n"
     assert [p.name for p in target.parent.iterdir()] == ["b.txt"]
+
+
+def test_check_reports_lint_problems_and_drift(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    run_install(tmp_path, "roles")
+    assert main(["--root", str(tmp_path), "check"]) == 1  # The TODO entries are still there.
+    assert "replace the TODO entries" in capsys.readouterr().out
+    (tmp_path / "AGENTS.md").write_text("# Own rules\n", encoding="utf-8")
+    assert main(["--root", str(tmp_path), "check"]) == 0
+    (tmp_path / ".claude/agents/scout.md").write_text("edited", encoding="utf-8")
+    assert main(["--root", str(tmp_path), "check"]) == 1
+    assert "scout.md: out of date" in capsys.readouterr().out
+
+
+def test_check_fails_on_old_tool_entries(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    assert main(["--root", str(ROOT), "check", "--max-age-days", "0"]) == 1
+    assert "was last checked on" in capsys.readouterr().out
+
+
+def test_modules_and_sync_commands(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    assert main(["--root", str(ROOT), "modules"]) == 0
+    assert "guard" in capsys.readouterr().out
+    run_install(tmp_path, "skills")
+    assert main(["--root", str(tmp_path), "sync"]) == 0
+    assert "Nothing to do." in capsys.readouterr().out.splitlines()[-1]
