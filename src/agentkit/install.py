@@ -10,6 +10,7 @@ from collections.abc import Collection
 from pathlib import Path
 from typing import Any
 
+from agentkit import claude_settings
 from agentkit.adapters import (
     ConflictError,
     conflicts,
@@ -24,6 +25,7 @@ from agentkit.adapters import (
 # What was installed, so that a later run can tell its own changes from those of the project.
 RECORD = ".agents/installed.json"
 POLICY = ".agents/policy.json"
+SETTINGS = ".claude/settings.json"
 
 
 def _manifest(source: Path) -> dict[str, Any]:
@@ -160,6 +162,18 @@ def _mirror(target: Path, staging: Path, writes: dict[str, str], removes: list[s
         (staging / name).unlink(missing_ok=True)
 
 
+def _settings_to_move(target: Path, rendered: dict[str, str]) -> str | None:
+    """Return the project's own Claude Code settings if they must become a source."""
+    if SETTINGS not in conflicts(target, rendered):
+        return None
+    own = (target / SETTINGS).read_text(encoding="utf-8-sig")
+    source = target / claude_settings.SOURCE
+    if source.exists() and source.read_text(encoding="utf-8-sig") != own:
+        return None  # Two different versions, so a human decides.
+    claude_settings.parse(own, SETTINGS)
+    return own
+
+
 def install(
     source: Path,
     target: Path,
@@ -194,9 +208,15 @@ def install(
         report += _policy_notes(owned[POLICY], (target / POLICY).read_text(encoding="utf-8"))
     _mirror(target, staging, writes, removes)
     rendered = render(staging)
+    if moved := _settings_to_move(target, rendered):
+        writes[claude_settings.SOURCE] = moved
+        write(staging / claude_settings.SOURCE, moved)
+        rendered = render(staging)
+        removes.append(SETTINGS)  # sync writes it anew.
+        report.append(f"moved {SETTINGS} to {claude_settings.SOURCE}")
     if blocked:
         blocked.append("Pass --keep <file> to keep your version of a module file.")
-    if blocked := conflicts(target, rendered) + blocked:
+    if blocked := [n for n in conflicts(target, rendered) if n not in removes] + blocked:
         raise ConflictError("\n".join(blocked))
     if dry_run:
         return report + [f"synced {name}" for name in drift(target, rendered)]
