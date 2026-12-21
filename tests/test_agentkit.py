@@ -7,7 +7,7 @@ from pathlib import Path
 
 import pytest
 
-from agentkit.adapters import ConflictError, drift, sync
+from agentkit.adapters import ConflictError, drift, sync, write
 from agentkit.cli import main
 from agentkit.frontmatter import parse
 from agentkit.install import modules, resolve
@@ -153,3 +153,88 @@ def test_old_entries_are_stale(tmp_path: Path) -> None:
     )
     assert stale(path, 90, date(2026, 4, 1)) == []
     assert stale(path, 90, date(2026, 4, 2)) == ["X was last checked on 2026-01-01"]
+
+
+@pytest.mark.parametrize("content", ['{"a": 1}', "[1]", '"x"'])
+def test_lock_must_be_a_list_of_paths(tmp_path: Path, content: str) -> None:
+    (tmp_path / ".agents").mkdir()
+    (tmp_path / ".agents/generated.json").write_text(content, encoding="utf-8")
+    with pytest.raises(ValueError, match="list of paths"):
+        drift(tmp_path)
+
+
+def test_sync_reports_a_role_without_access(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    role = tmp_path / ".agents/roles/x.md"
+    role.parent.mkdir(parents=True)
+    role.write_text("---\nname: x\ndescription: Use it\n---\nbody\n", encoding="utf-8")
+    assert main(["--root", str(tmp_path), "sync"]) == 1
+    assert "access must be" in capsys.readouterr().err
+    assert not (tmp_path / ".agents/generated.json").exists()
+
+
+def test_missing_key_in_a_source_is_reported(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    (tmp_path / "AGENTS.md").write_text("# Rules\n", encoding="utf-8")
+    (tmp_path / "data").mkdir()
+    (tmp_path / "data/tools.toml").write_text("[aspects]\n", encoding="utf-8")
+    assert main(["--root", str(tmp_path), "sync"]) == 1
+    assert "missing key" in capsys.readouterr().err
+
+
+def test_write_replaces_a_file_without_leftovers(tmp_path: Path) -> None:
+    target = tmp_path / "a/b.txt"
+    write(target, "one\n")
+    write(target, "two\n")
+    assert target.read_text(encoding="utf-8") == "two\n"
+    assert [p.name for p in target.parent.iterdir()] == ["b.txt"]
+
+
+def test_check_reports_lint_problems_and_drift(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    run_install(tmp_path, "roles")
+    assert main(["--root", str(tmp_path), "check"]) == 1  # The TODO entries are still there.
+    assert "replace the TODO entries" in capsys.readouterr().out
+    (tmp_path / "AGENTS.md").write_text("# Own rules\n", encoding="utf-8")
+    assert main(["--root", str(tmp_path), "check"]) == 0
+    (tmp_path / ".claude/agents/scout.md").write_text("edited", encoding="utf-8")
+    assert main(["--root", str(tmp_path), "check"]) == 1
+    assert "scout.md: out of date" in capsys.readouterr().out
+
+
+def test_check_fails_on_old_tool_entries(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    assert main(["--root", str(ROOT), "check", "--max-age-days", "0"]) == 1
+    assert "was last checked on" in capsys.readouterr().out
+
+
+def test_modules_and_sync_commands(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    assert main(["--root", str(ROOT), "modules"]) == 0
+    assert "guard" in capsys.readouterr().out
+    run_install(tmp_path, "skills")
+    assert main(["--root", str(tmp_path), "sync"]) == 0
+    assert "Nothing to do." in capsys.readouterr().out.splitlines()[-1]
+
+
+def test_lint_reports_each_remaining_problem(tmp_path: Path) -> None:
+    (tmp_path / "AGENTS.md").write_text("# Rules\nTODO\n", encoding="utf-8")
+    broken = tmp_path / ".agents/skills/broken/SKILL.md"
+    broken.parent.mkdir(parents=True)
+    broken.write_text("no frontmatter", encoding="utf-8")
+    long = tmp_path / ".agents/skills/long/SKILL.md"
+    long.parent.mkdir(parents=True)
+    long.write_text("---\nname: long\ndescription: \n---\n" + "x\n" * 200, encoding="utf-8")
+    role = tmp_path / ".agents/roles/odd.md"
+    role.parent.mkdir(parents=True)
+    role.write_text("---\nname: odd\ndescription: Use it\naccess: root\n---\n", encoding="utf-8")
+    problems = "\n".join(lint(tmp_path))
+    assert "replace the TODO entries" in problems
+    assert "frontmatter is missing" in problems
+    assert "description must have 1 to 1024 characters" in problems
+    assert "more than 200 lines" in problems
+    assert "access must be 'read-only' or 'write'" in problems
+    assert "AGENTS.md: file is missing" in "\n".join(lint(tmp_path / "empty"))

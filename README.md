@@ -48,7 +48,8 @@ To start a new project from the whole repository, also replace the owner in `.gi
 
 ## Develop
 
-`AGENTS.md` lists the commands. Contributions follow the same rules for humans and agents.
+`AGENTS.md` lists the commands. See [CONTRIBUTING.md](CONTRIBUTING.md) for the workflow and
+[SECURITY.md](SECURITY.md) to report a vulnerability.
 
 ## License
 

@@ -11,7 +11,14 @@ dependencies = []
 agentkit = "agentkit.cli:main"
 
 [dependency-groups]
-dev = ["mypy>=1.15", "pytest>=8.3", "ruff>=0.11"]
+dev = [
+    "mypy>=1.15",
+    "pip-audit>=2.10.1",
+    "pytest>=8.3",
+    "pytest-cov>=7.1.0",
+    "ruff>=0.11",
+    "zizmor>=1.33.1",
+]
 
 [build-system]
 requires = ["hatchling"]
@@ -33,3 +40,4 @@ files = ["src", "tests", ".agents/hooks/guard.py", ".agents/checks/pr_check.py"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+addopts = "--cov=agentkit --cov-report=term-missing --cov-fail-under=90"
