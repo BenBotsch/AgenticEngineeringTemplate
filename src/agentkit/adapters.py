@@ -7,6 +7,7 @@ import os
 from pathlib import Path
 from typing import Any
 
+from agentkit import claude_settings
 from agentkit.frontmatter import parse
 from agentkit.landscape import render_comparison
 
@@ -75,20 +76,21 @@ def _guard(root: Path) -> dict[str, str]:
     rules = "".join(
         f'prefix_rule(pattern = {json.dumps(c)}, decision = "prompt")\n' for c in commands
     )
+    source = root / claude_settings.SOURCE
+    own = {}
+    if source.exists():
+        text = source.read_text(encoding="utf-8-sig")
+        own = claude_settings.parse(text, claude_settings.SOURCE)
+    settings = {
+        "permissions": {"ask": ask, "deny": secrets},
+        "hooks": {
+            "PreToolUse": [
+                {"matcher": "Bash|PowerShell|Edit|Write|NotebookEdit", "hooks": [claude_hook]}
+            ]
+        },
+    }
     return {
-        ".claude/settings.json": to_json(
-            {
-                "permissions": {"ask": ask, "deny": secrets},
-                "hooks": {
-                    "PreToolUse": [
-                        {
-                            "matcher": "Bash|PowerShell|Edit|Write|NotebookEdit",
-                            "hooks": [claude_hook],
-                        }
-                    ]
-                },
-            }
-        ),
+        ".claude/settings.json": to_json(claude_settings.merge(own, settings, GUARD)),
         ".codex/config.toml": (
             'sandbox_mode = "workspace-write"\napproval_policy = "on-request"\n\n'
             "[agents]\nmax_concurrent_threads_per_session = 3\n"
@@ -110,6 +112,12 @@ def render(root: Path) -> dict[str, str]:
     return dict(sorted(files.items()))
 
 
+def require_inside(root: Path, entry: str, origin: str) -> None:
+    """Reject a listed path that would lead out of the project."""
+    if not (root / entry).resolve().is_relative_to(root.resolve()):
+        raise ValueError(f"{origin} points outside the project: {entry}")
+
+
 def _locked(root: Path) -> list[str]:
     path = root / LOCK
     if not path.exists():
@@ -118,8 +126,7 @@ def _locked(root: Path) -> list[str]:
     if not isinstance(entries, list) or not all(isinstance(entry, str) for entry in entries):
         raise ValueError(f"{LOCK} must be a list of paths")
     for entry in entries:
-        if not (root / entry).resolve().is_relative_to(root.resolve()):
-            raise ValueError(f"{LOCK} points outside the project: {entry}")
+        require_inside(root, entry, LOCK)
     return entries
 
 
@@ -127,9 +134,9 @@ def _same(path: Path, content: str) -> bool:
     return path.is_file() and path.read_text(encoding="utf-8") == content
 
 
-def drift(root: Path) -> list[str]:
+def drift(root: Path, files: dict[str, str] | None = None) -> list[str]:
     """Return every generated path that is missing, changed or no longer rendered."""
-    files, locked = render(root), _locked(root)
+    files, locked = render(root) if files is None else files, _locked(root)
     changed = {name for name, content in files.items() if not _same(root / name, content)}
     return sorted(changed | (set(files) ^ set(locked)))
 

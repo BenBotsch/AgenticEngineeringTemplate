@@ -17,5 +17,6 @@ overwrites and deletes only listed files. CI runs `agentkit check`.
 ## Consequences
 
 A change to a skill appears twice in a diff. Features that only one tool offers are not modelled and
-belong in that tool's own files, next to the generated ones. A project that already has a
-`.claude/settings.json` has to merge it by hand before it can use the guard.
+belong in that tool's own files, next to the generated ones. `.claude/settings.json` is the
+exception: a project keeps its own settings in `.agents/claude-settings.json`, and `sync` adds the
+guard's rules to them (since 2026-12-21).

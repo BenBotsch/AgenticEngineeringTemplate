@@ -28,7 +28,13 @@ uv run agentkit install ../my-project --modules core,skills,guard
 ```
 
 An existing `AGENTS.md`, `CLAUDE.md`, `REVIEW.md` or `.agents/policy.json` is kept. For any other file
-with different content, the command stops without writing anything. Afterwards:
+with different content, the command stops without writing anything.
+
+With `guard`, an existing `.claude/settings.json` moves to `.agents/claude-settings.json`. From then
+on `sync` generates the settings from that file and the guard's rules, so change them there. Existing
+Codex and Gemini settings are not merged yet.
+
+Afterwards:
 
 1. Replace every `TODO` in `AGENTS.md`.
 2. Set your protected branches in `.agents/policy.json`.
@@ -36,6 +42,20 @@ with different content, the command stops without writing anything. Afterwards:
 4. With `guard`, start Codex once and trust the hook with `/hooks`. Codex skips it until then.
 
 To start a new project from the whole repository, also replace the owner in `.github/CODEOWNERS`.
+
+### Update
+
+Pull the template and run `install` again. `--modules` is only needed to add some.
+`.agents/installed.json` records what was installed, so commit it. Files you have not touched are
+updated or removed with the template, and your changes stay. `--dry-run` shows what a run would do.
+A project installed with 0.1.0 has no record yet, so pass all its modules in `--modules` once.
+
+If both sides changed a file, the command lists it and writes nothing. `--keep <file>` keeps your
+version until the template changes that file again. To take the template's version instead, delete
+yours and run again. A deleted module file comes back.
+
+Your `.agents/policy.json` is never updated. The command notes entries that the template has and
+yours lacks.
 
 ## Documentation
 
