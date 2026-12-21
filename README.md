@@ -28,7 +28,13 @@ uv run agentkit install ../my-project --modules core,skills,guard
 ```
 
 An existing `AGENTS.md`, `CLAUDE.md`, `REVIEW.md` or `.agents/policy.json` is kept. For any other file
-with different content, the command stops without writing anything. Afterwards:
+with different content, the command stops without writing anything.
+
+With `guard`, an existing `.claude/settings.json` moves to `.agents/claude-settings.json`. From then
+on `sync` generates the settings from that file and the guard's rules, so change them there. Existing
+Codex and Gemini settings are not merged yet.
+
+Afterwards:
 
 1. Replace every `TODO` in `AGENTS.md`.
 2. Set your protected branches in `.agents/policy.json`.

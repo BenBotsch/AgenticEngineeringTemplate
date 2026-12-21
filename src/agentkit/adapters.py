@@ -7,6 +7,7 @@ import os
 from pathlib import Path
 from typing import Any
 
+from agentkit import claude_settings
 from agentkit.frontmatter import parse
 from agentkit.landscape import render_comparison
 
@@ -75,20 +76,21 @@ def _guard(root: Path) -> dict[str, str]:
     rules = "".join(
         f'prefix_rule(pattern = {json.dumps(c)}, decision = "prompt")\n' for c in commands
     )
+    source = root / claude_settings.SOURCE
+    own = {}
+    if source.exists():
+        text = source.read_text(encoding="utf-8-sig")
+        own = claude_settings.parse(text, claude_settings.SOURCE)
+    settings = {
+        "permissions": {"ask": ask, "deny": secrets},
+        "hooks": {
+            "PreToolUse": [
+                {"matcher": "Bash|PowerShell|Edit|Write|NotebookEdit", "hooks": [claude_hook]}
+            ]
+        },
+    }
     return {
-        ".claude/settings.json": to_json(
-            {
-                "permissions": {"ask": ask, "deny": secrets},
-                "hooks": {
-                    "PreToolUse": [
-                        {
-                            "matcher": "Bash|PowerShell|Edit|Write|NotebookEdit",
-                            "hooks": [claude_hook],
-                        }
-                    ]
-                },
-            }
-        ),
+        ".claude/settings.json": to_json(claude_settings.merge(own, settings, GUARD)),
         ".codex/config.toml": (
             'sandbox_mode = "workspace-write"\napproval_policy = "on-request"\n\n'
             "[agents]\nmax_concurrent_threads_per_session = 3\n"
