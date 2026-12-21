@@ -13,3 +13,15 @@ The rules for humans and agents are the same and live in [AGENTS.md](AGENTS.md).
 5. Changes to `.agents/policy.json`, `.agents/hooks/` and `.agents/checks/` need a human owner.
 
 Commits follow Conventional Commits, in English.
+
+## Release
+
+Work branches merge into `develop`. `main` holds releases.
+
+1. On a branch, set the version in `pyproject.toml`, run `uv lock` and update the version that
+   `tests/test_upgrade.py` expects. Merge it into `develop`.
+2. Open a pull request `chore: release X.Y.Z` from `develop` to `main`.
+3. After the merge and a green CI run on `main`, set the annotated tag `vX.Y.Z` on the merge commit
+   and push it.
+4. Publish a GitHub release for the tag. Name the changes, the steps to update and the known
+   limitations.
