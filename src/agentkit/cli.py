@@ -35,7 +35,11 @@ def main(argv: list[str] | None = None) -> int:
     commands.add_parser("modules", help="list the modules")
     add = commands.add_parser("install", help="copy modules into another project")
     add.add_argument("target", type=Path)
-    add.add_argument("--modules", required=True, help="comma-separated module names")
+    add.add_argument("--modules", default="", help="comma-separated, optional for an update")
+    add.add_argument(
+        "--keep", action="append", default=[], metavar="FILE", help="keep your version of a file"
+    )
+    add.add_argument("--dry-run", action="store_true", help="only report what would change")
     args = parser.parse_args(argv)
     root: Path = args.root.resolve()
     try:
@@ -48,9 +52,12 @@ def main(argv: list[str] | None = None) -> int:
                 print(f"{name:13} {module['description']}")
         else:
             with tempfile.TemporaryDirectory() as staging:
-                selected = args.modules.split(",")
-                report = install(root, args.target.resolve(), selected, Path(staging))
-                print("\n".join(report) or "Nothing to do.")
+                selected = args.modules.split(",") if args.modules else []
+                target, keep = args.target.resolve(), args.keep
+                report = install(root, target, selected, Path(staging), keep, args.dry_run)
+            if args.dry_run:
+                print("Dry run, nothing was written.")
+            print("\n".join(report) or "Nothing to do.")
     except ConflictError as error:
         print(
             f"Nothing was written. These files exist with other content:\n{error}", file=sys.stderr
