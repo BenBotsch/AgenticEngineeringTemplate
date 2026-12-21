@@ -37,6 +37,14 @@ with different content, the command stops without writing anything. Afterwards:
 
 To start a new project from the whole repository, also replace the owner in `.github/CODEOWNERS`.
 
+### Update
+
+Pull the template and run `install` again. `.agents/installed.json` records what was installed, so
+commit it. Files you have not touched are updated or removed with the template, and your changes stay.
+If both sides changed a file, the command lists it and writes nothing. Delete your copy to take the
+template version and apply your change again afterwards. A deleted module file comes back. Your
+`.agents/policy.json` is never updated.
+
 ## Documentation
 
 - [Tool comparison](docs/tool-comparison.md) shows how Claude Code, Codex and others differ.
