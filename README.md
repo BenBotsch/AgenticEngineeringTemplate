@@ -50,12 +50,16 @@ Pull the template and run `install` again. `--modules` is only needed to add som
 updated or removed with the template, and your changes stay. `--dry-run` shows what a run would do.
 A project installed with 0.1.0 has no record yet, so pass all its modules in `--modules` once.
 
+Generated files are rewritten from their sources. If you edited `.claude/settings.json` by hand, move
+those entries to `.agents/claude-settings.json` first, or the update drops them.
+
 If both sides changed a file, the command lists it and writes nothing. `--keep <file>` keeps your
 version until the template changes that file again. To take the template's version instead, delete
 yours and run again. A deleted module file comes back.
 
 Your `.agents/policy.json` is never updated. The command notes entries that the template has and
-yours lacks.
+yours lacks. Add them yourself. Coming from 0.1.0, these are three files in `human_owned_paths` that
+the guard does not protect until you do.
 
 ## Documentation
 
@@ -65,6 +69,8 @@ yours lacks.
 - [Automation](docs/automation.md) covers CI, agent reviews and scheduled jobs.
 - [Security](docs/security.md) states what the guard does and does not protect.
 - [ADR-001](docs/adr/ADR-001-one-source.md) explains why adapters are generated.
+- [ADR-002](docs/adr/ADR-002-updates.md) explains how updates treat your changes.
+- [Roadmap](docs/roadmap.md) lists open points and planned work.
 
 ## Develop
 
