@@ -12,6 +12,14 @@ propose and let deterministic code or a person decide.
 
 `ci.yml` and `landscape.yml` belong to this repository and are not part of a module.
 
+## Relax the confirmation
+
+`pr-evidence.yml` fails while the box under "Accountability" is empty. If one person writes and
+merges alone, you can set the repository variable `PR_CONFIRMATION` to `warn`. The empty box is then
+only a warning, so nothing stops a merge of code that nobody has read. Missing sections and an
+oversized change still fail. The check script comes from the base branch, so the variable has no
+effect until that branch has a version of the script that reads it.
+
 ## Turn on the agent review
 
 1. Add the repository secret `ANTHROPIC_API_KEY` or `OPENAI_API_KEY`.

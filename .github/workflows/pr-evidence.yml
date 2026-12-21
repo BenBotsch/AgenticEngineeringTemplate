@@ -19,3 +19,6 @@ jobs:
           ref: ${{ github.event.pull_request.base.sha }}
           persist-credentials: false
       - run: python3 .agents/checks/pr_check.py
+        env:
+          # A repository variable that only maintainers set. See docs/automation.md.
+          PR_CONFIRMATION: ${{ vars.PR_CONFIRMATION }}

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import os
 from pathlib import Path
 from typing import Any
 
@@ -38,6 +39,8 @@ def _roles(root: Path) -> dict[str, str]:
     for path in sorted((root / ".agents/roles").glob("*.md")):
         meta, body = parse(path.read_text(encoding="utf-8"))
         name, description = meta["name"], meta["description"]
+        if meta.get("access") not in {"read-only", "write"}:
+            raise ValueError(f"{path.name}: access must be 'read-only' or 'write'")
         # Claude Code enforces the limit. Codex agents inherit the permissions of the session.
         limit = (
             "tools: Read, Grep, Glob" if meta["access"] == "read-only" else "isolation: worktree"
@@ -111,7 +114,9 @@ def _locked(root: Path) -> list[str]:
     path = root / LOCK
     if not path.exists():
         return []
-    entries: list[str] = json.loads(path.read_text(encoding="utf-8"))
+    entries = json.loads(path.read_text(encoding="utf-8"))
+    if not isinstance(entries, list) or not all(isinstance(entry, str) for entry in entries):
+        raise ValueError(f"{LOCK} must be a list of paths")
     for entry in entries:
         if not (root / entry).resolve().is_relative_to(root.resolve()):
             raise ValueError(f"{LOCK} points outside the project: {entry}")
@@ -140,8 +145,14 @@ def conflicts(root: Path, files: dict[str, str]) -> list[str]:
 
 
 def write(path: Path, content: str) -> None:
+    """Write a file so that an interrupted run leaves the old content, not a partial file."""
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(content, encoding="utf-8", newline="\n")
+    temporary = path.with_name(f".{path.name}.tmp")
+    try:
+        temporary.write_text(content, encoding="utf-8", newline="\n")
+        os.replace(temporary, path)
+    finally:
+        temporary.unlink(missing_ok=True)
 
 
 def sync(root: Path) -> list[str]:

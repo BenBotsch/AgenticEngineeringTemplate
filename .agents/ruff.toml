@@ -1,0 +1,6 @@
+# Keeps the scripts in this directory independent of the lint rules of the surrounding project.
+target-version = "py312"
+line-length = 100
+
+[lint]
+select = ["E", "F", "I", "B", "UP", "SIM", "RUF"]

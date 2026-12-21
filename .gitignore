@@ -12,3 +12,4 @@ dist/
 .claude/worktrees/
 CLAUDE.local.md
 AGENTS.override.md
+.coverage
