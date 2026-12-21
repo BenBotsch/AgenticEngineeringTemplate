@@ -42,8 +42,8 @@ jobs:
           persist-credentials: false
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
       - run: uv sync --locked
-      # Known vulnerabilities in the locked versions. The hashes stay in the lock file.
+      # Known vulnerabilities in the locked versions. The export lists them with their hashes.
       - run: uv export --locked --no-emit-project -o "$RUNNER_TEMP/requirements.txt"
-      - run: uv run pip-audit -r "$RUNNER_TEMP/requirements.txt" --no-deps --disable-pip
+      - run: uv run pip-audit -r "$RUNNER_TEMP/requirements.txt" --require-hashes --disable-pip
       # Offline mode reads the workflow files only. It needs no token.
       - run: uv run zizmor --offline .github/workflows
