@@ -4,13 +4,16 @@ from __future__ import annotations
 
 import hashlib
 import json
+import shutil
 import tomllib
+from collections.abc import Collection
 from pathlib import Path
 from typing import Any
 
 from agentkit.adapters import (
     ConflictError,
     conflicts,
+    drift,
     render,
     require_inside,
     sync,
@@ -20,6 +23,7 @@ from agentkit.adapters import (
 
 # What was installed, so that a later run can tell its own changes from those of the project.
 RECORD = ".agents/installed.json"
+POLICY = ".agents/policy.json"
 
 
 def _manifest(source: Path) -> dict[str, Any]:
@@ -84,7 +88,7 @@ def _load_record(target: Path) -> tuple[list[str], dict[str, str]]:
 
 
 def _compare(
-    target: Path, files: dict[str, str], recorded: dict[str, str]
+    target: Path, files: dict[str, str], recorded: dict[str, str], keep: Collection[str]
 ) -> tuple[dict[str, str], list[str], list[str], list[str]]:
     """Compare the new module files with the project.
 
@@ -104,11 +108,11 @@ def _compare(
         current = _digest(path.read_text(encoding="utf-8"))
         if current == _digest(new):
             continue
-        if current == recorded.get(name):
+        if name in keep or recorded.get(name) == _digest(new):
+            report.append(f"kept {name} (changed in this project)")
+        elif current == recorded.get(name):
             writes[name] = new
             report.append(f"updated {name}")
-        elif recorded.get(name) == _digest(new):
-            report.append(f"kept {name} (changed in this project)")
         else:
             blocked.append(name)
     for name in sorted(set(recorded) - set(files)):
@@ -123,7 +127,47 @@ def _compare(
     return writes, removes, report, blocked
 
 
-def install(source: Path, target: Path, selected: list[str], staging: Path) -> list[str]:
+def _policy_notes(template: str, own: str) -> list[str]:
+    """Name what the template's policy has and the project's lacks. Neither file changes."""
+    theirs, ours = json.loads(template), json.loads(own)
+    if not isinstance(ours, dict):
+        raise ValueError(f"{POLICY} must be an object")
+    notes: list[str] = []
+    for key, value in theirs.items():
+        if key not in ours:
+            notes.append(f"note: {POLICY} has no '{key}', the template has one")
+        elif isinstance(value, list) and key != "protected_branches":  # Differs by project.
+            present = ours[key] if isinstance(ours[key], list) else []
+            notes += [
+                f"note: the template also lists {json.dumps(entry)} in '{key}' of {POLICY}"
+                for entry in value
+                if entry not in present
+            ]
+    return notes
+
+
+def _mirror(target: Path, staging: Path, writes: dict[str, str], removes: list[str]) -> None:
+    """Put everything that sync will read, as it will be after the run, into an empty directory."""
+    if (target / ".agents").is_dir():
+        ignore = shutil.ignore_patterns("__pycache__")
+        shutil.copytree(target / ".agents", staging / ".agents", ignore=ignore)
+    for name in ("AGENTS.md", "data/tools.toml"):
+        if (target / name).exists():
+            write(staging / name, (target / name).read_text(encoding="utf-8"))
+    for name, content in writes.items():
+        write(staging / name, content)
+    for name in removes:
+        (staging / name).unlink(missing_ok=True)
+
+
+def install(
+    source: Path,
+    target: Path,
+    selected: list[str],
+    staging: Path,
+    keep: Collection[str] = (),
+    dry_run: bool = False,
+) -> list[str]:
     """Install or update modules and return what changed. A conflict writes nothing."""
     if not target.is_dir():
         raise ValueError(f"target directory does not exist: {target}")
@@ -132,23 +176,30 @@ def install(source: Path, target: Path, selected: list[str], staging: Path) -> l
     installed, recorded = _load_record(target)
     # A module that the template no longer has drops out, and its unchanged files with it.
     names = resolve(available, [n for n in installed if n in available] + selected)
+    if not names:
+        raise ValueError("nothing is installed here yet, pass --modules")
     files = collect(source, names)
     owned = {name: files.pop(name) for name in manifest["project_owned"] if name in files}
     # A file that the template hands over to the project must not count as removed.
     recorded = {name: digest for name, digest in recorded.items() if name not in owned}
-    writes, removes, report, blocked = _compare(target, files, recorded)
+    keep = {name.replace("\\", "/") for name in keep}
+    if unknown := sorted(n for n in keep if n not in files or not (target / n).exists()):
+        raise ValueError(f"--keep takes module files of this project, not: {', '.join(unknown)}")
+    writes, removes, report, blocked = _compare(target, files, recorded, keep)
     for name, content in owned.items():  # Only ever written when missing.
         if not (target / name).exists():
             writes[name] = content
             report.append(f"added {name}")
-    # Render what the project will contain in an empty directory, so that conflicts in generated
-    # files also surface early.
-    for name in files | owned:
-        content = writes[name] if name in writes else (target / name).read_text(encoding="utf-8")
-        write(staging / name, content)
-    blocked += conflicts(target, render(staging))
+    if POLICY in owned and (target / POLICY).exists():
+        report += _policy_notes(owned[POLICY], (target / POLICY).read_text(encoding="utf-8"))
+    _mirror(target, staging, writes, removes)
+    rendered = render(staging)
     if blocked:
+        blocked.append("Pass --keep <file> to keep your version of a module file.")
+    if blocked := conflicts(target, rendered) + blocked:
         raise ConflictError("\n".join(blocked))
+    if dry_run:
+        return report + [f"synced {name}" for name in drift(target, rendered)]
     version = tomllib.loads((source / "pyproject.toml").read_text(encoding="utf-8"))
     record = {
         "version": version["project"]["version"],

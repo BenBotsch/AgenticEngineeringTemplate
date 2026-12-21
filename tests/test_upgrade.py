@@ -31,8 +31,8 @@ def project(tmp_path: Path, template: Path) -> Path:
     return target
 
 
-def run(template: Path, target: Path, names: str = "core") -> int:
-    return main(["--root", str(template), "install", str(target), "--modules", names])
+def run(template: Path, target: Path, names: str = "core", *options: str) -> int:
+    return main(["--root", str(template), "install", str(target), "--modules", names, *options])
 
 
 def append(path: Path, text: str) -> str:
@@ -183,3 +183,116 @@ def test_record_cannot_delete_outside_the_project(template: Path, project: Path)
     )
     assert run(template, project) == 1
     assert outside.exists()
+
+
+def test_dry_run_reports_what_the_real_run_then_does(
+    template: Path, project: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    append(template / SKILL, "New step.\n")
+    (template / ".agents/roles/scout.md").unlink()
+    before = snapshot(project)
+    capsys.readouterr()
+    assert run(template, project, "core", "--dry-run") == 0
+    planned = capsys.readouterr().out.splitlines()
+    assert snapshot(project) == before
+    assert run(template, project) == 0
+    assert planned == ["Dry run, nothing was written.", *capsys.readouterr().out.splitlines()]
+    assert "removed .agents/roles/scout.md" in planned
+    assert "synced .claude/agents/scout.md" in planned
+
+
+def test_dry_run_leaves_an_empty_project_empty(template: Path, tmp_path: Path) -> None:
+    target = tmp_path / "empty"
+    target.mkdir()
+    assert run(template, target, "guard", "--dry-run") == 0
+    assert list(target.iterdir()) == []
+
+
+@pytest.mark.parametrize("given", [SKILL, SKILL.replace("/", "\\")])
+def test_keep_settles_a_conflict_until_the_template_changes_again(
+    template: Path, project: Path, given: str, capsys: pytest.CaptureFixture[str]
+) -> None:
+    append(template / SKILL, "New step.\n")
+    content = append(project / SKILL, "Our step.\n")
+    assert run(template, project) == 1
+    assert "--keep" in capsys.readouterr().err
+    assert run(template, project, "core", "--keep", given) == 0
+    assert run(template, project) == 0
+    assert (project / SKILL).read_text(encoding="utf-8") == content
+    append(template / SKILL, "Another step.\n")
+    assert run(template, project) == 1
+
+
+def test_keep_rejects_a_file_it_does_not_manage(
+    template: Path, project: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    before = snapshot(project)
+    assert run(template, project, "core", "--keep", "AGENTS.md") == 1
+    assert "--keep" in capsys.readouterr().err
+    assert snapshot(project) == before
+
+
+def test_modules_are_optional_for_an_update(template: Path, project: Path) -> None:
+    content = append(template / SKILL, "New step.\n")
+    assert main(["--root", str(template), "install", str(project)]) == 0
+    assert (project / SKILL).read_text(encoding="utf-8") == content
+
+
+def test_modules_are_required_for_a_first_install(
+    template: Path, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    assert main(["--root", str(template), "install", str(tmp_path)]) == 1
+    assert "--modules" in capsys.readouterr().err
+
+
+def test_missing_policy_entries_are_noted(
+    template: Path, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    target = tmp_path / "guarded"
+    target.mkdir()
+    assert run(template, target, "guard") == 0
+    path = target / ".agents/policy.json"
+    policy = json.loads(path.read_text(encoding="utf-8"))
+    policy["protected_branches"] = ["trunk"]  # The project's choice, so no note.
+    policy["human_owned_paths"].remove(".agents/checks/*")
+    policy["secret_paths"] = "none"
+    del policy["pull_request"]
+    path.write_text(json.dumps(policy), encoding="utf-8")
+    capsys.readouterr()
+    assert run(template, target, "guard", "--dry-run") == 0
+    out = capsys.readouterr().out
+    assert "also lists \".agents/checks/*\" in 'human_owned_paths'" in out
+    assert "also lists \"*.pem\" in 'secret_paths'" in out
+    assert "has no 'pull_request'" in out
+    assert "main" not in out
+
+
+def test_policy_that_is_no_object_is_rejected(
+    template: Path, project: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    (project / ".agents/policy.json").write_text("[]", encoding="utf-8")
+    assert run(template, project, "guard") == 1
+    assert "must be an object" in capsys.readouterr().err
+
+
+def test_broken_own_role_writes_nothing(template: Path, project: Path) -> None:
+    append(template / SKILL, "New step.\n")
+    role = project / ".agents/roles/own.md"
+    role.write_text("---\nname: own\ndescription: Use it\n---\n", encoding="utf-8")
+    before = snapshot(project)
+    assert run(template, project) == 1
+    assert snapshot(project) == before
+
+
+def test_conflict_in_an_own_skill_writes_nothing(
+    template: Path, project: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    append(template / SKILL, "New step.\n")
+    for folder, text in ((".agents", "source"), (".claude", "other")):
+        own = project / folder / "skills/own/SKILL.md"
+        own.parent.mkdir(parents=True)
+        own.write_text(text, encoding="utf-8")
+    before = snapshot(project)
+    assert run(template, project) == 1
+    assert ".claude/skills/own/SKILL.md" in capsys.readouterr().err
+    assert snapshot(project) == before

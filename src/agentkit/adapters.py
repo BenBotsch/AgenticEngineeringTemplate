@@ -132,9 +132,9 @@ def _same(path: Path, content: str) -> bool:
     return path.is_file() and path.read_text(encoding="utf-8") == content
 
 
-def drift(root: Path) -> list[str]:
+def drift(root: Path, files: dict[str, str] | None = None) -> list[str]:
     """Return every generated path that is missing, changed or no longer rendered."""
-    files, locked = render(root), _locked(root)
+    files, locked = render(root) if files is None else files, _locked(root)
     changed = {name for name, content in files.items() if not _same(root / name, content)}
     return sorted(changed | (set(files) ^ set(locked)))
 
