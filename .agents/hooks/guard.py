@@ -17,7 +17,10 @@ from typing import Any
 
 ROOT = Path(__file__).resolve().parents[2]
 SHELLS = {"bash", "sh", "zsh", "dash", "powershell", "pwsh"}
-WRAPPERS = {"sudo", "env", "command", "nohup", "time", "exec"}
+KEYWORDS = {"!", "{", "if", "then", "elif", "else", "while", "until", "do"}
+WRAPPERS = {"sudo", "env", "command", "nohup", "time", "exec", "nice", "timeout", "xargs"}
+CHECKED = {"git", "gh", "cmd"} | SHELLS
+WHOLE_TREE = {".", ":/"}
 GIT_OPTIONS_WITH_VALUE = {"-C", "-c", "--git-dir", "--work-tree", "--namespace"}
 PUSH_OPTIONS_WITH_VALUE = {"-o", "--push-option", "--repo", "--receive-pack", "--exec"}
 NO_VERIFY = re.compile(r"-[aepqsvz]*n")  # Also in a group such as -anm.
@@ -75,6 +78,16 @@ def check_push(args: list[str], protected: list[str]) -> str | None:
     return None
 
 
+def discards_tree(command: str, args: list[str]) -> bool:
+    """Return whether the command throws away every uncommitted change."""
+    if command not in {"checkout", "restore"} or not WHOLE_TREE & set(args):
+        return False
+    staged = "--staged" in args or short_flag(args, "S")
+    worktree = "--worktree" in args or short_flag(args, "W")
+    # Restoring only the index leaves the files as they are.
+    return command == "checkout" or worktree or not staged
+
+
 def check_git(args: list[str], protected: list[str]) -> str | None:
     while args and args[0].startswith("-"):
         if args[0] == "-c" and len(args) > 1 and args[1].lower().startswith("core.hookspath"):
@@ -83,6 +96,8 @@ def check_git(args: list[str], protected: list[str]) -> str | None:
     if not args:
         return None
     command, rest = args[0], args[1:]
+    if discards_tree(command, rest):  # Before the paths after "--" are cut off.
+        return "This discards all uncommitted changes. Use git stash or ask a human."
     if "--" in rest:
         rest = rest[: rest.index("--")]
     if "--no-verify" in rest or (command == "commit" and any(map(NO_VERIFY.match, rest))):
@@ -95,16 +110,30 @@ def check_git(args: list[str], protected: list[str]) -> str | None:
         return "git reset --hard discards work. Use git stash or ask a human."
     if command == "clean" and (short_flag(rest, "f") or "--force" in rest):
         return "git clean -f deletes untracked files. Use git clean -n and ask a human."
+    if command == "stash" and rest[:1] == ["clear"]:
+        return "git stash clear deletes every stash. Ask a human."
     if command == "branch" and (short_flag(rest, "D") or {"--delete", "--force"} <= set(rest)):
         return "git branch -D can delete unmerged work. Use git branch -d."
     return None
 
 
+def unwrap(words: list[str]) -> list[str]:
+    """Drop shell keywords, assignments and wrapper programs in front of a command."""
+    while words:
+        if words[0] in KEYWORDS or re.match(r"^\w+=", words[0]):
+            words = words[1:]
+        elif program(words[0]) in WRAPPERS:
+            # A wrapper has options and values of its own, so jump to the first checked program.
+            starts = (i for i in range(1, len(words)) if program(words[i]) in CHECKED)
+            words = words[next(starts, len(words)) :]
+        else:
+            break
+    return words
+
+
 def check_command(text: str, policy: dict[str, Any], depth: int = 0) -> str | None:
     """Return the reason to deny a shell command, or None."""
-    for words in split_commands(text):
-        while words and (program(words[0]) in WRAPPERS or re.match(r"^\w+=", words[0])):
-            words = words[1:]
+    for words in map(unwrap, split_commands(text)):
         if not words:
             continue
         name, args = program(words[0]), words[1:]
@@ -113,9 +142,11 @@ def check_command(text: str, policy: dict[str, Any], depth: int = 0) -> str | No
             reason = check_git(args, policy["protected_branches"])
         elif name == "gh" and args[:2] == ["pr", "merge"]:
             reason = "A human merges pull requests."
-        elif name in SHELLS and depth < 3:
+        elif (name in SHELLS or name == "cmd") and depth < 3:
+            # Git Bash needs "//c" to pass "/c" on to cmd.
+            flag = r"//?[ck]" if name == "cmd" else r"-[a-z]*c|-command"
             for index, arg in enumerate(args[:-1]):
-                if re.fullmatch(r"-[a-z]*c|-command", arg.lower()):
+                if re.fullmatch(flag, arg.lower()):
                     reason = check_command(" ".join(args[index + 1 :]), policy, depth + 1)
                     break
         if reason:
