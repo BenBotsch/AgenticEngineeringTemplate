@@ -27,7 +27,11 @@ files = { ".agents/roles" = ".agents/roles" }
 [modules.guard]
 description = "Hook that denies destructive commands and edits of protected files"
 requires = ["core"]
-files = { ".agents/hooks" = ".agents/hooks", ".agents/policy.json" = ".agents/policy.json" }
+
+[modules.guard.files]
+".agents/hooks" = ".agents/hooks"
+".agents/policy.json" = ".agents/policy.json"
+".agents/ruff.toml" = ".agents/ruff.toml"
 
 [modules.evidence]
 description = "Pull request template and check for intent, evidence and accountability"
@@ -36,6 +40,7 @@ requires = ["core"]
 [modules.evidence.files]
 ".agents/checks" = ".agents/checks"
 ".agents/policy.json" = ".agents/policy.json"
+".agents/ruff.toml" = ".agents/ruff.toml"
 ".github/pull_request_template.md" = ".github/pull_request_template.md"
 ".github/workflows/pr-evidence.yml" = ".github/workflows/pr-evidence.yml"
 

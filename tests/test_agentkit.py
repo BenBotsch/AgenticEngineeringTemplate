@@ -1,4 +1,6 @@
 import json
+import subprocess
+import sys
 import tomllib
 from datetime import date
 from pathlib import Path
@@ -43,6 +45,20 @@ def test_modules_can_be_added_later(tmp_path: Path) -> None:
     assert "Bash(make ship *)" in (tmp_path / ".claude/settings.json").read_text(encoding="utf-8")
     assert lint(tmp_path) == []
     assert (tmp_path / ".codex/hooks.json").exists()
+
+
+@pytest.mark.parametrize("name", ["guard", "evidence"])
+def test_scripts_pass_ruff_in_a_project_with_stricter_rules(tmp_path: Path, name: str) -> None:
+    (tmp_path / "ruff.toml").write_text('lint.select = ["ALL"]\n', encoding="utf-8")
+    assert run_install(tmp_path, name) == 0
+    for command in (["check"], ["format", "--check"]):
+        result = subprocess.run(
+            [sys.executable, "-m", "ruff", *command, "--no-cache", "."],
+            cwd=tmp_path,
+            capture_output=True,
+            text=True,
+        )
+        assert result.returncode == 0, result.stdout + result.stderr
 
 
 @pytest.mark.parametrize("name", [".agents/hooks/guard.py", ".claude/settings.json"])
