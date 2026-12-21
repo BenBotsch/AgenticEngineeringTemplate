@@ -1,4 +1,23 @@
+<div align="center">
+
 # Agentic Engineering Template
+
+**One set of rules, workflows and roles for every coding agent on the team.**
+
+[![CI](https://github.com/BenBotsch/AgenticEngineeringTemplate/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/BenBotsch/AgenticEngineeringTemplate/actions/workflows/ci.yml)
+![Python 3.12+](https://img.shields.io/badge/python-3.12%2B-3776ab)
+![No runtime dependencies](https://img.shields.io/badge/runtime%20dependencies-0-1baf7a)
+[![License: MIT](https://img.shields.io/badge/license-MIT-green)](LICENSE)
+
+[Modules](#modules) · [How it works](#how-it-works) · [Quick start](#quick-start) ·
+[Update](#update) · [Documentation](#documentation)
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/readme/banner-dark.svg">
+  <img src="docs/readme/banner.svg" alt="Five steps: write rules, skills and roles once, generate the adapters for each tool, deny risky commands, collect evidence for every change, review with fresh context and a human decision.">
+</picture>
+
+</div>
 
 A modular template for teams that write software together with coding agents. Rules, workflows and
 roles are written once under `AGENTS.md` and `.agents/`. A small command line tool generates the
@@ -18,7 +37,21 @@ files that Claude Code, Codex and Gemini CLI expect, and CI fails when they drif
 
 A module brings the modules it needs. Start with `core` and add others when you miss them.
 
-## Use it in a project
+## How it works
+
+```mermaid
+flowchart LR
+    rules["AGENTS.md"] --> sync["agentkit sync"]
+    agents[".agents/<br/>skills, roles, policy"] --> sync
+    sync --> claude[".claude/"]
+    sync --> codex[".codex/"]
+    sync --> gemini[".gemini/"]
+    claude --> check{{"agentkit check<br/>in CI"}}
+    codex --> check
+    gemini --> check
+```
+
+## Quick start
 
 You need git and [uv](https://docs.astral.sh/uv/). Run this in a clone of the template:
 
@@ -61,6 +94,11 @@ Your `.agents/policy.json` is never updated. The command notes entries that the 
 yours lacks. Add them yourself. Coming from 0.1.0, these are three files in `human_owned_paths` that
 the guard does not protect until you do.
 
+## Limits
+
+The guard is a hook, not a sandbox. [Security](docs/security.md) lists what it does not catch, and
+the [roadmap](docs/roadmap.md) lists what has not been verified yet.
+
 ## Documentation
 
 - [Tool comparison](docs/tool-comparison.md) shows how Claude Code, Codex and others differ.
@@ -72,7 +110,7 @@ the guard does not protect until you do.
 - [ADR-002](docs/adr/ADR-002-updates.md) explains how updates treat your changes.
 - [Roadmap](docs/roadmap.md) lists open points and planned work.
 
-## Develop
+## Development
 
 `AGENTS.md` lists the commands. See [CONTRIBUTING.md](CONTRIBUTING.md) for the workflow and
 [SECURITY.md](SECURITY.md) to report a vulnerability.

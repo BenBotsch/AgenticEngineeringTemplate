@@ -5,7 +5,7 @@ someone has to read.
 
 | Situation | Form |
 |---|---|
-| Small or unclear task | One session, one branch |
+| Small or unclear task | One session, directly on `develop` |
 | Broad search or a second opinion | One session with a read-only subagent |
 | Independent tasks with separate files | One worktree and one session per task |
 | Recurring, narrow task with a checkable result | [Automation](automation.md) |
@@ -13,11 +13,13 @@ someone has to read.
 ## One task
 
 1. **Plan** with the `plan-change` skill. A person settles the open decisions.
-2. **Implement** step by step on a branch, with tests.
-3. **Verify** with `verify-change`. The result goes into the pull request as evidence.
+2. **Implement** step by step on `develop`, with tests. Use a branch only for a risky or long-running
+   change.
+3. **Verify** with `verify-change`. The result goes into the task or the pull request as
+   evidence.
 4. **Review** with the `reviewer` role in fresh context. Give it the diff and the intent, but not the
    author's reasoning, which would anchor it.
-5. **Merge** by a person who has read the change.
+5. **Approve** by a person who has read the change, before the push or the merge.
 
 ## Parallel work
 
