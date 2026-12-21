@@ -53,3 +53,26 @@ def test_reads_event_file(tmp_path: Path) -> None:
     result = subprocess.run([sys.executable, SCRIPT], env=env, capture_output=True, check=False)
     assert result.returncode == 1
     assert result.stdout.count(b"::error") == 5
+
+
+def run_script(tmp_path: Path, body: str, confirmation: str) -> subprocess.CompletedProcess[bytes]:
+    event = tmp_path / "event.json"
+    event.write_text(json.dumps({"pull_request": pull_request(body)}), encoding="utf-8")
+    env = os.environ | {"GITHUB_EVENT_PATH": str(event), "PR_CONFIRMATION": confirmation}
+    return subprocess.run([sys.executable, SCRIPT], env=env, capture_output=True, check=False)
+
+
+@pytest.mark.parametrize(("confirmation", "code"), [("", 1), ("WARN", 1), ("warn", 0)])
+def test_only_warn_relaxes_a_missing_confirmation(
+    tmp_path: Path, confirmation: str, code: int
+) -> None:
+    result = run_script(tmp_path, FILLED.replace("[x]", "[ ]"), confirmation)
+    assert result.returncode == code
+    assert result.stdout.count(b"::warning") == (1 if code == 0 else 0)
+
+
+def test_warn_keeps_other_problems_as_errors(tmp_path: Path) -> None:
+    result = run_script(tmp_path, "", "warn")
+    assert result.returncode == 1
+    assert result.stdout.count(b"::error") == 4
+    assert result.stdout.count(b"::warning") == 1
