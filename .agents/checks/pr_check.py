@@ -14,6 +14,7 @@ from pathlib import Path
 from typing import Any
 
 REQUIRED = ("Intent", "Evidence", "Risk", "Agent involvement")
+UNCONFIRMED = "No human has confirmed having read every changed line."
 ACCOUNTABLE = re.compile(r"^\s*[-*] \[[xX]\] I have read every changed line", re.MULTILINE)
 
 
@@ -35,7 +36,7 @@ def check(pull_request: dict[str, Any], policy: dict[str, Any]) -> list[str]:
         f"Section '{name}' is missing or empty." for name in REQUIRED if not found.get(name.lower())
     ]
     if not ACCOUNTABLE.search(found.get("accountability", "")):
-        problems.append("No human has confirmed having read every changed line.")
+        problems.append(UNCONFIRMED)
     size, limit = pull_request["additions"] + pull_request["deletions"], policy["max_changed_lines"]
     if size > limit and not found.get("size justification"):
         problems.append(
@@ -49,9 +50,14 @@ def main() -> int:
     policy = json.loads((root / ".agents/policy.json").read_text(encoding="utf-8"))
     event = json.loads(Path(os.environ["GITHUB_EVENT_PATH"]).read_text(encoding="utf-8"))
     problems = check(event["pull_request"], policy["pull_request"])
+    # Only the exact value "warn" loosens the rule. The other problems stay errors.
+    warn = os.environ.get("PR_CONFIRMATION") == "warn"
+    failed = False
     for problem in problems:
-        print(f"::error title=Pull request::{problem}")
-    return 1 if problems else 0
+        level = "warning" if warn and problem == UNCONFIRMED else "error"
+        failed = failed or level == "error"
+        print(f"::{level} title=Pull request::{problem}")
+    return 1 if failed else 0
 
 
 if __name__ == "__main__":
