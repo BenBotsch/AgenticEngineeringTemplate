@@ -49,7 +49,8 @@ def main(argv: list[str] | None = None) -> int:
         else:
             with tempfile.TemporaryDirectory() as staging:
                 selected = args.modules.split(",")
-                print("\n".join(install(root, args.target.resolve(), selected, Path(staging))))
+                report = install(root, args.target.resolve(), selected, Path(staging))
+                print("\n".join(report) or "Nothing to do.")
     except ConflictError as error:
         print(
             f"Nothing was written. These files exist with other content:\n{error}", file=sys.stderr

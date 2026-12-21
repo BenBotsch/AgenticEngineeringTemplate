@@ -110,6 +110,12 @@ def render(root: Path) -> dict[str, str]:
     return dict(sorted(files.items()))
 
 
+def require_inside(root: Path, entry: str, origin: str) -> None:
+    """Reject a listed path that would lead out of the project."""
+    if not (root / entry).resolve().is_relative_to(root.resolve()):
+        raise ValueError(f"{origin} points outside the project: {entry}")
+
+
 def _locked(root: Path) -> list[str]:
     path = root / LOCK
     if not path.exists():
@@ -118,8 +124,7 @@ def _locked(root: Path) -> list[str]:
     if not isinstance(entries, list) or not all(isinstance(entry, str) for entry in entries):
         raise ValueError(f"{LOCK} must be a list of paths")
     for entry in entries:
-        if not (root / entry).resolve().is_relative_to(root.resolve()):
-            raise ValueError(f"{LOCK} points outside the project: {entry}")
+        require_inside(root, entry, LOCK)
     return entries
 
 
