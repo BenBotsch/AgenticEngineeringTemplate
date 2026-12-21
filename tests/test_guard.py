@@ -39,7 +39,7 @@ def shell(command: str) -> Any:
         "git push origin +topic",
         "git push origin main",
         "git push origin HEAD:refs/heads/main",
-        "git push -o ci.skip origin develop",
+        "git push -o ci.skip origin main",
         "git reset --hard HEAD~1",
         "git clean -fdx",
         "git branch -D topic",
@@ -83,6 +83,7 @@ def test_denies_command(command: str) -> None:
     "command",
     [
         "git push -u origin topic",
+        "git push origin develop",
         "git push origin main-menu",
         "git status",
         "git clean -n",

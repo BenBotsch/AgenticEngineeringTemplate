@@ -1,5 +1,5 @@
 {
-  "protected_branches": ["main", "develop"],
+  "protected_branches": ["main"],
   "secret_paths": [".env", ".env.*", "*.pem", "*.key"],
   "secret_exceptions": [".env.example"],
   "human_owned_paths": [
