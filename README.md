@@ -48,6 +48,7 @@ To start a new project from the whole repository, also replace the owner in `.gi
 Pull the template and run `install` again. `--modules` is only needed to add some.
 `.agents/installed.json` records what was installed, so commit it. Files you have not touched are
 updated or removed with the template, and your changes stay. `--dry-run` shows what a run would do.
+A project installed with 0.1.0 has no record yet, so pass all its modules in `--modules` once.
 
 If both sides changed a file, the command lists it and writes nothing. `--keep <file>` keeps your
 version until the template changes that file again. To take the template's version instead, delete
