@@ -15,11 +15,11 @@ them. Remove at least one of the three.
 ## What the guard does not do
 
 The hook reads the command text. A script, an alias, a shell redirect or another program can do the
-same thing unseen. `git push` without a branch name and `git push origin HEAD` are not recognised
-as a push to a protected branch, which is why pushes also require approval. Aliases set with
-`git -c` are not expanded. Treat the guard as a seat belt and the server rules as the wall.
-
-It also denies some harmless commands, such as `timeout 5 echo git reset --hard`.
+same thing unseen. Aliases set with `git -c` are expanded, aliases from a git configuration file are
+not. A push without a branch name, or of `HEAD`, is checked against the checked out branch. The
+guard cannot tell that branch after `cd`, `switch` or `checkout` in the same line, with a Git Bash
+path in `git -C` or with `--git-dir`, and lets the push pass. Treat the guard as a seat belt and the
+server rules as the wall.
 
 The hook blocks the call when it fails in Claude Code from v2.1.295. Codex runs it only after a
 person has trusted it, and lets the call pass if the hook cannot start, for example without `uv`. Read-only roles are enforced by the tool list in Claude Code. In Codex they
