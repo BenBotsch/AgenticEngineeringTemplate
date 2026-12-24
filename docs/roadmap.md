@@ -33,8 +33,4 @@ Nothing is planned.
 
 ## Maintenance
 
-- Pin the Python and uv versions in CI.
-- Add `concurrency` groups to `agent-review.yml`, `landscape.yml` and `pr-evidence.yml`.
-- Test that an interrupted write leaves the old file.
-- Read the version in `tests/test_upgrade.py` from `pyproject.toml` instead of repeating it.
 - Check the entries in `data/tools.toml` again by 2027-03-10.

@@ -8,6 +8,10 @@ on:
 
 permissions: {}
 
+concurrency:
+  group: agent-review-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
 env:
   PROMPT: >-
     Review the pull request that is checked out here. HEAD is the merge commit, so

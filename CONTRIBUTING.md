@@ -20,8 +20,7 @@ signature.
 
 Work happens on `develop`. `main` holds releases.
 
-1. On `develop`, set the version in `pyproject.toml`, run `uv lock` and update the version that
-   `tests/test_upgrade.py` expects.
+1. On `develop`, set the version in `pyproject.toml` and run `uv lock`.
 2. Open a pull request `chore: release X.Y.Z` from `develop` to `main`.
 3. After the merge and a green CI run on `main`, set the annotated tag `vX.Y.Z` on the merge commit
    and push it.
