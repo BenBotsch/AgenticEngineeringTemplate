@@ -182,6 +182,13 @@ def conflicts(root: Path, files: dict[str, str]) -> list[str]:
     return blocked + [name for name in obsolete if _edited(root / name, lock[name])]
 
 
+def edit_hint(root: Path, blocked: list[str]) -> list[str]:
+    """Say how to settle a conflict, if a generated file is among the blocked ones."""
+    if not set(blocked) & set(read_lock(root)):
+        return []
+    return ["Move a hand edit in a generated file into its source, delete the file and run again."]
+
+
 def write(path: Path, content: str) -> None:
     """Write a file so that an interrupted run leaves the old content, not a partial file."""
     path.parent.mkdir(parents=True, exist_ok=True)
@@ -197,7 +204,7 @@ def sync(root: Path) -> list[str]:
     """Write all generated files, remove obsolete ones and return the changed paths."""
     files, changed = render(root), drift(root)
     if blocked := conflicts(root, files):
-        raise ConflictError("\n".join(blocked))
+        raise ConflictError("\n".join(blocked + edit_hint(root, blocked)))
     for name in set(read_lock(root)) - set(files):
         (root / name).unlink(missing_ok=True)
     for name in changed:

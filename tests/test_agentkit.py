@@ -255,7 +255,9 @@ def test_hand_edit_in_a_generated_file_is_kept(
         assert main(["--root", str(tmp_path), "sync"]) == 1
     else:
         assert run_install(tmp_path, "roles") == 1
-    assert SCOUT in capsys.readouterr().err
+    error = capsys.readouterr().err
+    assert SCOUT in error
+    assert "into its source" in error
     assert (tmp_path / SCOUT).read_text(encoding="utf-8") == "edited"
     assert (tmp_path / ".agents/generated.json").read_text(encoding="utf-8") == lock
 
@@ -293,3 +295,15 @@ def test_drift_reports_a_wrong_hash(tmp_path: Path) -> None:
     hashes = json.loads(path.read_text(encoding="utf-8"))
     path.write_text(json.dumps(hashes | {SCOUT: "0"}), encoding="utf-8")
     assert drift(tmp_path) == [SCOUT]
+
+
+def test_a_module_conflict_has_no_hint_about_generated_files(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    run_install(tmp_path, "guard")
+    (tmp_path / ".agents/installed.json").unlink()
+    (tmp_path / ".agents/hooks/guard.py").write_text("old", encoding="utf-8")
+    assert run_install(tmp_path, "guard") == 1
+    error = capsys.readouterr().err
+    assert "--keep" in error
+    assert "into its source" not in error

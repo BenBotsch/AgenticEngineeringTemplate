@@ -60,10 +60,7 @@ def main(argv: list[str] | None = None) -> int:
             print("\n".join(report) or "Nothing to do.")
     except ConflictError as error:
         print(
-            "Nothing was written. These files exist with other content:\n"
-            f"{error}\n"
-            "Move a hand edit into its source, then delete the file and run again.",
-            file=sys.stderr,
+            f"Nothing was written. These files exist with other content:\n{error}", file=sys.stderr
         )
         return 1
     except (OSError, ValueError) as error:

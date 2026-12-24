@@ -15,6 +15,7 @@ from agentkit.adapters import (
     conflicts,
     digest,
     drift,
+    edit_hint,
     read_lock,
     render,
     require_inside,
@@ -214,7 +215,7 @@ def install(
     if blocked:
         blocked.append("Pass --keep <file> to keep your version of a module file.")
     if blocked := [n for n in conflicts(target, rendered) if n not in removes] + blocked:
-        raise ConflictError("\n".join(blocked))
+        raise ConflictError("\n".join(blocked + edit_hint(target, blocked)))
     if dry_run:
         return report + [f"synced {name}" for name in drift(target, rendered)]
     version = tomllib.loads((source / "pyproject.toml").read_text(encoding="utf-8"))

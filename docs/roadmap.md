@@ -4,12 +4,13 @@ State on 2026-12-21, after release 0.2.0. Remove an entry when it is done.
 
 ## Not verified
 
-- No live Claude Code or Codex session has been run with merged settings and the guard.
-- The update has only been run on throwaway projects, not on a real one.
+- No live Codex session has been run with the guard. A headless Claude Code session in a clone of a
+  real project was denied `git reset --hard` on 2026-12-24.
+- The update has run on throwaway projects and on a clone of a real one, not on a real one itself.
 - The optional agent review has not run on any pull request.
 
-To check the first two, take a project with a clean git state, run `install` with `--dry-run`, then
-without it, and let an agent session try `git reset --hard`. The guard has to deny it.
+To check the first, take a project with the guard installed and let a Codex session try
+`git reset --hard`. The guard has to deny it.
 
 ## Repository settings
 
