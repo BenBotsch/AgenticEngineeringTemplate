@@ -307,3 +307,19 @@ def test_a_module_conflict_has_no_hint_about_generated_files(
     error = capsys.readouterr().err
     assert "--keep" in error
     assert "into its source" not in error
+
+
+def test_interrupted_write_leaves_the_old_file(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    target = tmp_path / "file.txt"
+    write(target, "old\n")
+
+    def interrupt(source: Path, destination: Path) -> None:
+        raise KeyboardInterrupt
+
+    monkeypatch.setattr("agentkit.adapters.os.replace", interrupt)
+    with pytest.raises(KeyboardInterrupt):
+        write(target, "new\n")
+    assert target.read_text(encoding="utf-8") == "old\n"
+    assert [p.name for p in tmp_path.iterdir()] == ["file.txt"]

@@ -1,5 +1,6 @@
 import json
 import shutil
+import tomllib
 from pathlib import Path
 from typing import Any
 
@@ -54,7 +55,8 @@ def record(project: Path) -> dict[str, Any]:
 
 def test_install_records_the_module_files(project: Path) -> None:
     data = record(project)
-    assert data["version"] == "0.3.0"
+    project_file = tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))
+    assert data["version"] == project_file["project"]["version"]
     assert data["modules"] == ["core", "review", "skills", "roles"]
     assert SKILL in data["files"]
     assert "AGENTS.md" not in data["files"]  # Belongs to the project.

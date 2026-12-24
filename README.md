@@ -23,6 +23,10 @@ A modular template for teams that write software together with coding agents. Ru
 roles are written once under `AGENTS.md` and `.agents/`. A small command line tool generates the
 files that Claude Code, Codex and Gemini CLI expect, and CI fails when they drift apart.
 
+For a new repository with governance, CI and a setup tool, see
+[UniversalProjectTemplate](https://github.com/BenBotsch/UniversalProjectTemplate).
+More of my projects are on [my portfolio](https://portfolio.bennybotsch.workers.dev/en/).
+
 ## Modules
 
 | Module | What you get |
