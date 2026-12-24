@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import hashlib
 import json
 import shutil
 import tomllib
@@ -14,7 +13,9 @@ from agentkit import claude_settings
 from agentkit.adapters import (
     ConflictError,
     conflicts,
+    digest,
     drift,
+    read_lock,
     render,
     require_inside,
     sync,
@@ -70,10 +71,6 @@ def collect(source: Path, names: list[str]) -> dict[str, str]:
     return files
 
 
-def _digest(content: str) -> str:
-    return hashlib.sha256(content.encode("utf-8")).hexdigest()
-
-
 def _load_record(target: Path) -> tuple[list[str], dict[str, str]]:
     """Return the modules and file hashes of an earlier installation."""
     path = target / RECORD
@@ -107,10 +104,10 @@ def _compare(
             writes[name] = new
             report.append(f"{'restored' if name in recorded else 'added'} {name}")
             continue
-        current = _digest(path.read_text(encoding="utf-8"))
-        if current == _digest(new):
+        current = digest(path.read_text(encoding="utf-8"))
+        if current == digest(new):
             continue
-        if name in keep or recorded.get(name) == _digest(new):
+        if name in keep or recorded.get(name) == digest(new):
             report.append(f"kept {name} (changed in this project)")
         elif current == recorded.get(name):
             writes[name] = new
@@ -121,7 +118,7 @@ def _compare(
         path = target / name
         if not path.exists():
             continue
-        if _digest(path.read_text(encoding="utf-8")) == recorded[name]:
+        if digest(path.read_text(encoding="utf-8")) == recorded[name]:
             removes.append(name)
             report.append(f"removed {name}")
         else:
@@ -164,7 +161,7 @@ def _mirror(target: Path, staging: Path, writes: dict[str, str], removes: list[s
 
 def _settings_to_move(target: Path, rendered: dict[str, str]) -> str | None:
     """Return the project's own Claude Code settings if they must become a source."""
-    if SETTINGS not in conflicts(target, rendered):
+    if SETTINGS in read_lock(target) or SETTINGS not in conflicts(target, rendered):
         return None
     own = (target / SETTINGS).read_text(encoding="utf-8-sig")
     source = target / claude_settings.SOURCE
@@ -224,7 +221,7 @@ def install(
     record = {
         "version": version["project"]["version"],
         "modules": names,
-        "files": {name: _digest(content) for name, content in sorted(files.items())},
+        "files": {name: digest(content) for name, content in sorted(files.items())},
     }
     for name, content in writes.items():
         write(target / name, content)

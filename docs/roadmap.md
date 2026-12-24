@@ -21,13 +21,7 @@ These are set on GitHub by the owner.
 
 ## Next
 
-1. **Keep hand edits in generated files.** `sync` and `install` overwrite an edited generated file
-   and only list its path among the changes. `agentkit check` reports such a file as out of date,
-   but nothing stops the overwrite. Storing a hash per file in `.agents/generated.json` would let
-   both commands stop instead. `_locked` in `adapters.py` expects a list today. `guard.py` only
-   iterates the entries, so a mapping from path to hash keeps installed guards working. Existing
-   lists have no hashes and need a rule.
-2. **Close guard gaps.** `git push origin HEAD` on a protected branch and aliases set with `git -c`
+1. **Close guard gaps.** `git push origin HEAD` on a protected branch and aliases set with `git -c`
    pass. `timeout 5 echo git reset --hard` is denied although it only prints. A human owns the hook,
    so the change is a proposed patch.
 

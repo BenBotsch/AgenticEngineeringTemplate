@@ -83,8 +83,13 @@ Pull the template and run `install` again. `--modules` is only needed to add som
 updated or removed with the template, and your changes stay. `--dry-run` shows what a run would do.
 A project installed with 0.1.0 has no record yet, so pass all its modules in `--modules` once.
 
-Generated files are rewritten from their sources. If you edited `.claude/settings.json` by hand, move
-those entries to `.agents/claude-settings.json` first, or the update drops them.
+Generated files are rewritten from their sources. `.agents/generated.json` stores a hash of each, so
+`sync` and `install` write nothing when one was edited by hand. Move the change into its source, then
+delete the file and run again. For `.claude/settings.json` the source is
+`.agents/claude-settings.json`.
+
+Up to version 0.2.0 there are no hashes, so the first run after that overwrites hand edits. Move them
+into the sources before it.
 
 If both sides changed a file, the command lists it and writes nothing. `--keep <file>` keeps your
 version until the template changes that file again. To take the template's version instead, delete

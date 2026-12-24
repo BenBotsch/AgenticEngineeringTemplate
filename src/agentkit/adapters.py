@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import hashlib
 import json
 import os
 from pathlib import Path
@@ -118,13 +119,25 @@ def require_inside(root: Path, entry: str, origin: str) -> None:
         raise ValueError(f"{origin} points outside the project: {entry}")
 
 
-def _locked(root: Path) -> list[str]:
+def digest(content: str) -> str:
+    return hashlib.sha256(content.encode("utf-8")).hexdigest()
+
+
+def read_lock(root: Path) -> dict[str, str | None]:
+    """Return the hash of every generated file by its path.
+
+    Lock files up to version 0.2.0 are a list of paths, so their hashes are unknown.
+    """
     path = root / LOCK
     if not path.exists():
-        return []
-    entries = json.loads(path.read_text(encoding="utf-8"))
-    if not isinstance(entries, list) or not all(isinstance(entry, str) for entry in entries):
-        raise ValueError(f"{LOCK} must be a list of paths")
+        return {}
+    match json.loads(path.read_text(encoding="utf-8")):
+        case list(names) if all(isinstance(name, str) for name in names):
+            entries: dict[str, str | None] = dict.fromkeys(names)
+        case dict(hashes) if all(isinstance(value, str) for value in hashes.values()):
+            entries = hashes
+        case _:
+            raise ValueError(f"{LOCK} must map paths to hashes")
     for entry in entries:
         require_inside(root, entry, LOCK)
     return entries
@@ -134,21 +147,39 @@ def _same(path: Path, content: str) -> bool:
     return path.is_file() and path.read_text(encoding="utf-8") == content
 
 
+def _edited(path: Path, recorded: str | None) -> bool:
+    """Tell whether a generated file was changed since it was written."""
+    if recorded is None or not path.is_file():
+        return False
+    return digest(path.read_text(encoding="utf-8")) != recorded
+
+
 def drift(root: Path, files: dict[str, str] | None = None) -> list[str]:
     """Return every generated path that is missing, changed or no longer rendered."""
-    files, locked = render(root) if files is None else files, _locked(root)
-    changed = {name for name, content in files.items() if not _same(root / name, content)}
-    return sorted(changed | (set(files) ^ set(locked)))
+    files, lock = render(root) if files is None else files, read_lock(root)
+    changed = {
+        name
+        for name, content in files.items()
+        if not _same(root / name, content) or lock.get(name) not in (None, digest(content))
+    }
+    return sorted(changed | (set(files) ^ set(lock)))
 
 
 def conflicts(root: Path, files: dict[str, str]) -> list[str]:
-    """Return existing files with other content that agentkit did not generate."""
-    locked = set(_locked(root))
-    return [
+    """Return the files that writing would overwrite or delete although their content is not ours.
+
+    These are existing files that agentkit did not generate and generated files edited by hand.
+    """
+    lock = read_lock(root)
+    blocked = [
         name
         for name, content in files.items()
-        if name not in locked and (root / name).exists() and not _same(root / name, content)
+        if (root / name).exists()
+        and not _same(root / name, content)
+        and (name not in lock or _edited(root / name, lock[name]))
     ]
+    obsolete = sorted(set(lock) - set(files))
+    return blocked + [name for name in obsolete if _edited(root / name, lock[name])]
 
 
 def write(path: Path, content: str) -> None:
@@ -167,10 +198,10 @@ def sync(root: Path) -> list[str]:
     files, changed = render(root), drift(root)
     if blocked := conflicts(root, files):
         raise ConflictError("\n".join(blocked))
-    for name in set(_locked(root)) - set(files):
+    for name in set(read_lock(root)) - set(files):
         (root / name).unlink(missing_ok=True)
     for name in changed:
         if name in files:
             write(root / name, files[name])
-    write(root / LOCK, to_json(list(files)))
+    write(root / LOCK, to_json({name: digest(content) for name, content in files.items()}))
     return changed
