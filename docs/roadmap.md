@@ -21,9 +21,7 @@ These are set on GitHub by the owner.
 
 ## Next
 
-1. **Close guard gaps.** `git push origin HEAD` on a protected branch and aliases set with `git -c`
-   pass. `timeout 5 echo git reset --hard` is denied although it only prints. A human owns the hook,
-   so the change is a proposed patch.
+Nothing is planned.
 
 ## Ideas
 
