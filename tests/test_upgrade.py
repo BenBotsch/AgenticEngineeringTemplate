@@ -54,7 +54,7 @@ def record(project: Path) -> dict[str, Any]:
 
 def test_install_records_the_module_files(project: Path) -> None:
     data = record(project)
-    assert data["version"] == "0.2.0"
+    assert data["version"] == "0.3.0"
     assert data["modules"] == ["core", "review", "skills", "roles"]
     assert SKILL in data["files"]
     assert "AGENTS.md" not in data["files"]  # Belongs to the project.

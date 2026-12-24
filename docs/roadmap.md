@@ -1,6 +1,6 @@
 # Roadmap
 
-State on 2026-12-21, after release 0.2.0. Remove an entry when it is done.
+State on 2026-12-24, after release 0.3.0. Remove an entry when it is done.
 
 ## Not verified
 
