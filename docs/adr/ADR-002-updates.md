@@ -38,5 +38,7 @@ file that differs from the template is a conflict. There is no separate migratio
 A security rule that the template adds to the policy does not reach installed projects by itself. A
 person has to copy it.
 
-The record covers module files only. Generated files are rewritten from their sources, so a hand
-edit in one of them is lost. The [roadmap](../roadmap.md) lists this.
+The record covers module files only. For generated files, `.agents/generated.json` maps each path to
+the hash of what was written. `sync` and `install` stop without writing when such a file was edited
+and would be overwritten or deleted. A lock file up to version 0.2.0 is a list without hashes. It is
+accepted and replaced on the next run, which cannot recognize edits.

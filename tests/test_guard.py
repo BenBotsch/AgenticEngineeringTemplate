@@ -39,7 +39,7 @@ def shell(command: str) -> Any:
         "git push origin +topic",
         "git push origin main",
         "git push origin HEAD:refs/heads/main",
-        "git push -o ci.skip origin develop",
+        "git push -o ci.skip origin main",
         "git reset --hard HEAD~1",
         "git clean -fdx",
         "git branch -D topic",
@@ -73,6 +73,12 @@ def shell(command: str) -> Any:
         "git restore .",
         "git restore --staged --worktree :/",
         "git stash clear",
+        "git -c alias.x='reset --hard' x",
+        "git -c alias.x=push x --force",
+        "git -c alias.x='!git reset --hard' x",
+        "git -c alias.a=b -c alias.b='clean -f' a",
+        "git -c alias.push=status push --force",
+        "git -c alias.a='!git b' -c alias.b='reset --hard' a",
     ],
 )
 def test_denies_command(command: str) -> None:
@@ -83,6 +89,7 @@ def test_denies_command(command: str) -> None:
     "command",
     [
         "git push -u origin topic",
+        "git push origin develop",
         "git push origin main-menu",
         "git status",
         "git clean -n",
@@ -106,6 +113,9 @@ def test_denies_command(command: str) -> None:
         "git restore src/app.py",
         "git restore --staged .",
         "git stash pop",
+        "git -c alias.x=status x",
+        "git -c alias.x=x x",
+        "timeout 5 echo git reset --hard",
     ],
 )
 def test_allows_command(command: str) -> None:
@@ -172,3 +182,44 @@ def test_codex_command_works_from_subdirectory(tmp_path: Path) -> None:
         check=True,
     )
     assert json.loads(result.stdout)["hookSpecificOutput"]["permissionDecision"] == "deny"
+
+
+@pytest.mark.parametrize(
+    ("branch", "command", "denied"),
+    [
+        ("main", "git push origin HEAD", True),
+        ("main", "git push origin @", True),
+        ("main", "git push", True),
+        ("main", "git push origin 2>&1", True),
+        ("main", "git push > push.log", True),
+        ("main", "git push origin # publish", True),
+        ("main", "git push -u origin", True),
+        ("main", "git push origin --tags", False),
+        ("main", "git push origin HEAD:topic", False),
+        ("topic", "git push origin HEAD", False),
+        ("topic", "git push", False),
+    ],
+)
+def test_push_of_the_current_branch(
+    tmp_path: Path, branch: str, command: str, denied: bool
+) -> None:
+    subprocess.run(["git", "init", "-q", "-b", branch, tmp_path / "repo"], check=True)
+    for cwd, line in ((tmp_path / "repo", command), (tmp_path, f"git -C repo {command[4:]}")):
+        event = {"tool_name": "Bash", "tool_input": {"command": line}, "cwd": str(cwd)}
+        assert bool(guard.evaluate(event)) is denied
+
+
+def test_push_after_a_branch_switch_is_not_guessed(tmp_path: Path) -> None:
+    subprocess.run(["git", "init", "-q", "-b", "main", tmp_path], check=True)
+    command = "git switch -c topic && git push -u origin HEAD"
+    event = {"tool_name": "Bash", "tool_input": {"command": command}, "cwd": str(tmp_path)}
+    assert guard.evaluate(event) is None
+
+
+def test_tag_named_like_the_branch_does_not_hide_it(tmp_path: Path) -> None:
+    subprocess.run(["git", "init", "-q", "-b", "main", tmp_path], check=True)
+    git = ["git", "-C", str(tmp_path), "-c", "user.name=t", "-c", "user.email=t@example.com"]
+    subprocess.run([*git, "commit", "-q", "--allow-empty", "-m", "x"], check=True)
+    subprocess.run([*git, "tag", "main"], check=True)
+    event = {"tool_name": "Bash", "tool_input": {"command": "git push"}, "cwd": str(tmp_path)}
+    assert guard.evaluate(event)

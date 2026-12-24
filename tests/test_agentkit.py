@@ -85,7 +85,7 @@ def test_sync_repairs_and_removes_only_generated_files(tmp_path: Path) -> None:
     own = tmp_path / ".claude/skills/own/SKILL.md"
     own.parent.mkdir()
     own.write_text("own", encoding="utf-8")
-    (tmp_path / ".claude/agents/scout.md").write_text("edited", encoding="utf-8")
+    (tmp_path / ".claude/agents/scout.md").unlink()
     (tmp_path / ".agents/roles/reviewer.md").unlink()
     expected = [
         ".claude/agents/reviewer.md",
@@ -159,7 +159,7 @@ def test_old_entries_are_stale(tmp_path: Path) -> None:
 def test_lock_must_be_a_list_of_paths(tmp_path: Path, content: str) -> None:
     (tmp_path / ".agents").mkdir()
     (tmp_path / ".agents/generated.json").write_text(content, encoding="utf-8")
-    with pytest.raises(ValueError, match="list of paths"):
+    with pytest.raises(ValueError, match="paths to hashes"):
         drift(tmp_path)
 
 
@@ -238,3 +238,72 @@ def test_lint_reports_each_remaining_problem(tmp_path: Path) -> None:
     assert "more than 200 lines" in problems
     assert "access must be 'read-only' or 'write'" in problems
     assert "AGENTS.md: file is missing" in "\n".join(lint(tmp_path / "empty"))
+
+
+SCOUT = ".claude/agents/scout.md"
+
+
+@pytest.mark.parametrize("command", ["sync", "install"])
+def test_hand_edit_in_a_generated_file_is_kept(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str], command: str
+) -> None:
+    run_install(tmp_path, "roles")
+    (tmp_path / SCOUT).write_text("edited", encoding="utf-8")
+    (tmp_path / ".agents/roles/reviewer.md").unlink()  # A change that must not happen halfway.
+    lock = (tmp_path / ".agents/generated.json").read_text(encoding="utf-8")
+    if command == "sync":
+        assert main(["--root", str(tmp_path), "sync"]) == 1
+    else:
+        assert run_install(tmp_path, "roles") == 1
+    error = capsys.readouterr().err
+    assert SCOUT in error
+    assert "into its source" in error
+    assert (tmp_path / SCOUT).read_text(encoding="utf-8") == "edited"
+    assert (tmp_path / ".agents/generated.json").read_text(encoding="utf-8") == lock
+
+
+def test_sync_keeps_an_edited_file_that_it_would_delete(tmp_path: Path) -> None:
+    run_install(tmp_path, "roles")
+    (tmp_path / SCOUT).write_text("edited", encoding="utf-8")
+    (tmp_path / ".agents/roles/scout.md").unlink()
+    with pytest.raises(ConflictError, match="scout"):
+        sync(tmp_path)
+    assert (tmp_path / SCOUT).exists()
+
+
+def test_sync_updates_an_unedited_file_after_a_source_change(tmp_path: Path) -> None:
+    run_install(tmp_path, "roles")
+    source = tmp_path / ".agents/roles/scout.md"
+    source.write_text(source.read_text(encoding="utf-8") + "More.\n", encoding="utf-8")
+    assert SCOUT in sync(tmp_path)
+    assert "More." in (tmp_path / SCOUT).read_text(encoding="utf-8")
+
+
+def test_a_list_lock_is_replaced_by_hashes(tmp_path: Path) -> None:
+    run_install(tmp_path, "roles")
+    path = tmp_path / ".agents/generated.json"
+    hashes = json.loads(path.read_text(encoding="utf-8"))
+    path.write_text(json.dumps(list(hashes)), encoding="utf-8")
+    (tmp_path / SCOUT).write_text("edited", encoding="utf-8")
+    assert sync(tmp_path) == [SCOUT]  # Without a hash, an edit cannot be recognized.
+    assert json.loads(path.read_text(encoding="utf-8")) == hashes
+
+
+def test_drift_reports_a_wrong_hash(tmp_path: Path) -> None:
+    run_install(tmp_path, "roles")
+    path = tmp_path / ".agents/generated.json"
+    hashes = json.loads(path.read_text(encoding="utf-8"))
+    path.write_text(json.dumps(hashes | {SCOUT: "0"}), encoding="utf-8")
+    assert drift(tmp_path) == [SCOUT]
+
+
+def test_a_module_conflict_has_no_hint_about_generated_files(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    run_install(tmp_path, "guard")
+    (tmp_path / ".agents/installed.json").unlink()
+    (tmp_path / ".agents/hooks/guard.py").write_text("old", encoding="utf-8")
+    assert run_install(tmp_path, "guard") == 1
+    error = capsys.readouterr().err
+    assert "--keep" in error
+    assert "into its source" not in error

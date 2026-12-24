@@ -1,18 +1,18 @@
-[
-  ".claude/agents/implementer.md",
-  ".claude/agents/reviewer.md",
-  ".claude/agents/scout.md",
-  ".claude/settings.json",
-  ".claude/skills/handoff/SKILL.md",
-  ".claude/skills/plan-change/SKILL.md",
-  ".claude/skills/review-change/SKILL.md",
-  ".claude/skills/verify-change/SKILL.md",
-  ".codex/agents/implementer.toml",
-  ".codex/agents/reviewer.toml",
-  ".codex/agents/scout.toml",
-  ".codex/config.toml",
-  ".codex/hooks.json",
-  ".codex/rules/default.rules",
-  ".gemini/settings.json",
-  "docs/tool-comparison.md"
-]
+{
+  ".claude/agents/implementer.md": "7876add1cb7b275109a11abb22f280ff162f132bb03ae2ecb6c9e52b9415290f",
+  ".claude/agents/reviewer.md": "6cc161d65f80cc32f0ce30ea17bd12fdd8159a1835fbf3570738453e53e4c702",
+  ".claude/agents/scout.md": "a03f666c76c26c810167273300a29805f2030309e202ec315d8968b0e47e27f4",
+  ".claude/settings.json": "f2f176a5996f2855a82996cb04595e657ff78661dc642199c5dc9a2d58573f4a",
+  ".claude/skills/handoff/SKILL.md": "291022c70678bcc82980ef3c78eacae9ce6afa8be40835d09cfd7434cb42daeb",
+  ".claude/skills/plan-change/SKILL.md": "f6a336f5fd4bfa6877d370bd22bb674842b420cee43f759aa9fcfd97dfa68209",
+  ".claude/skills/review-change/SKILL.md": "b7d9934d5d8fdab3a47ca55df47af4eebc4a4a3fb867278e607953dea21d0687",
+  ".claude/skills/verify-change/SKILL.md": "315550ddfa7970d5e6e6568a2b5f66e9b0b910aedbfcd9948f1a76889dc0ac09",
+  ".codex/agents/implementer.toml": "0e9870763c90a31dba4d5009070dd020c48f3b568093f3f3ee32ce260b1b52fb",
+  ".codex/agents/reviewer.toml": "f971b56f9b84ac19d9676bf60c13e6b83408840f21cfcae29e3d04509632f32e",
+  ".codex/agents/scout.toml": "72222d3d3b0b5cde7ce68ec4543d989f622f9254080bab723ad0c31e1899bfa1",
+  ".codex/config.toml": "bcd712ab57b8550fc9b6642f1bf09d776096bdbd2ca1a04b9440ba7ff525a062",
+  ".codex/hooks.json": "88863b99fbf619ca6999d36fd8d9185f58a451ecbad4c2ca360e41cbc187c176",
+  ".codex/rules/default.rules": "3488ebf695a4787e959c5504088545af4ac80cf67f2e461c6047c9f14b68126d",
+  ".gemini/settings.json": "7b8b6ffcbc620569ad9c0df7dc278d3e41c5dafb9065a8578827241defd4e886",
+  "docs/tool-comparison.md": "cb2dc64c5e7aba30c0f7949e2d7b526e85ee2599c234c54a8a075e559d4e90d6"
+}
