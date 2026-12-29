@@ -6,7 +6,8 @@ State on 2026-12-29, after release 0.3.0. Remove an entry when it is done.
 
 - No live Codex session has been run with the guard. A headless Claude Code session in a clone of a
   real project was denied `git reset --hard` on 2026-12-24.
-- The update has run on throwaway projects and on a clone of a real one, not on a real one itself.
+- The update has run on one real project, on 2026-12-29, from an installation without a record. An
+  update of a real project that has `.agents/installed.json` has not been run.
 - The optional agent review has not run on any pull request.
 
 To check the first, take a project with the guard installed and let a Codex session try
