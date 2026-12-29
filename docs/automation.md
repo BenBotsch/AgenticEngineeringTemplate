@@ -8,9 +8,24 @@ propose and let deterministic code or a person decide.
 | `ci.yml` | Push, pull request | No | On |
 | `pr-evidence.yml` | Pull request | No | On |
 | `landscape.yml` | Weekly | No | On |
+| `sync-check.yml` | Push, pull request | No | On, in projects with the module |
 | `agent-review.yml` | Pull request opened or ready | Claude Code or Codex | Off |
 
 `ci.yml` and `landscape.yml` belong to this repository and are not part of a module.
+`sync-check.yml` only runs in projects that install the `sync-check` module.
+
+## Check the generated files
+
+`sync-check.yml` runs `agentkit check` in the project's CI. It fails when a generated file does not
+match its source, and also on problems in the sources, such as a `TODO` left in `AGENTS.md`. To fix
+the first, run `agentkit sync` and commit the result. If your clone of the template is newer than the
+installed version, run `install` first, because the newer version may render the files differently.
+
+The workflow reads the version from `.agents/installed.json` and runs the release with that tag, so
+an update of the project also updates the check. It needs access to GitHub and PyPI, but no token.
+If you install from an unreleased state of the template, the check still uses the last release with
+that version number and can report differences that are none. If you install from a fork, change the
+address in the workflow and create the tags there.
 
 ## Relax the confirmation
 

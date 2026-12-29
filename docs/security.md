@@ -37,3 +37,8 @@ or loosen its own permissions.
 Actions are pinned to commits. Text from pull requests is never inserted into a shell command. The
 evidence check runs from the base branch, so a pull request cannot loosen it. Do not switch the
 agent review to `pull_request_target`, which would give forks access to secrets.
+
+The `sync-check` workflow runs code from this template by its release tag, not by a commit. Whoever
+can move a tag here can run code in the CI of those projects. The build also loads the current
+`hatchling` from PyPI, which is not pinned. The job can only read the repository and has no secrets.
+A pull request can change this workflow, so a review has to look at it.

@@ -58,4 +58,4 @@ jobs:
       - run: uv export --locked --no-emit-project -o "$RUNNER_TEMP/requirements.txt"
       - run: uv run pip-audit -r "$RUNNER_TEMP/requirements.txt" --require-hashes --disable-pip
       # Offline mode reads the workflow files only. It needs no token.
-      - run: uv run zizmor --offline .github/workflows
+      - run: uv run zizmor --offline .github/workflows templates/sync-check.yml

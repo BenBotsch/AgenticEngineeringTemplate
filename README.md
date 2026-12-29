@@ -38,6 +38,7 @@ More of my projects are on [my portfolio](https://portfolio.bennybotsch.workers.
 | `guard` | A hook that denies destructive git commands and edits of protected files |
 | `evidence` | A pull request template and a check for intent, evidence and accountability |
 | `agent-review` | An optional review by Claude Code or Codex in GitHub Actions |
+| `sync-check` | A GitHub Actions workflow that fails when generated files do not match their sources |
 
 A module brings the modules it needs. Start with `core` and add others when you miss them.
 
