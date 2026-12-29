@@ -1,6 +1,6 @@
 # Roadmap
 
-State on 2026-12-24, after release 0.3.0. Remove an entry when it is done.
+State on 2026-12-29, after release 0.3.0. Remove an entry when it is done.
 
 ## Not verified
 
@@ -16,8 +16,6 @@ To check the first, take a project with the guard installed and let a Codex sess
 
 These are set on GitHub by the owner.
 
-- Private vulnerability reporting is off, although [SECURITY.md](../SECURITY.md) points to it.
-- `supply-chain` is not a required check, so a failed dependency audit does not block a merge.
 - The agent review has no secret and stays off. See [Automation](automation.md).
 
 ## Next
