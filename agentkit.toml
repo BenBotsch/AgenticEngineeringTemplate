@@ -48,3 +48,8 @@ requires = ["core"]
 description = "Optional review by Claude Code or Codex in GitHub Actions"
 requires = ["review"]
 files = { ".github/workflows/agent-review.yml" = ".github/workflows/agent-review.yml" }
+
+[modules.sync-check]
+description = "Check in GitHub Actions that the generated files match their sources"
+requires = ["core"]
+files = { ".github/workflows/sync-check.yml" = "templates/sync-check.yml" }
